@@ -31,3 +31,25 @@ export interface PersonaConfig {
   defaultIncome: number;
 }
 
+export interface UserProfile {
+  id: string;
+  persona: UserPersona;
+  currency: string;
+  monthly_income: number;
+}
+
+export interface CategoryRecord {
+  id: string;
+  name: string;
+  kind: TransactionType;
+  color: string;
+}
+
+export interface BudgetWithCategory {
+  id: string;
+  category_id: string;
+  category_name: string;
+  category_color: string;
+  month_start: string;
+  limit_amount: number;
+}
