@@ -1,0 +1,1517 @@
+'use client';
+
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  ArrowRight,
+  Calculator,
+  PiggyBank,
+  Plus,
+  RefreshCw,
+  Send,
+  Sparkles,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { formatCurrency } from '@/lib/format';
+import {
+  buildFallbackInsights,
+  type InsightCard,
+  type InsightsSnapshot,
+} from '@/lib/insights-engine';
+import {
+  PAYMENT_METHOD_LABELS,
+  type PaymentMethod,
+  type SavingsGoalRecord,
+  type TransactionRecord,
+  type UserProfile,
+  type WalletRecord,
+} from '@/types/finance';
+
+export interface BudgetProgressSummary {
+  category_id: string;
+  category_name: string;
+  category_color: string;
+  limit_amount: number;
+  spent_amount: number;
+  percentage: number;
+}
+
+interface InsightsPanelProps {
+  profile: UserProfile;
+  wallets: WalletRecord[];
+  transactions: TransactionRecord[];
+  budgetProgress: BudgetProgressSummary[];
+  goals: SavingsGoalRecord[];
+  todayDate: string;
+  onOpenGoals: () => void;
+  onQuickAdd: () => void;
+}
+
+const QUICK_QUESTIONS = [
+  'Can I afford ₹500 today?',
+  'How do I reach my goal faster?',
+  'Where am I spending the most?',
+];
+
+function parseDateParts(isoDate: string): {
+  year: number;
+  monthIndex: number;
+  day: number;
+} {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) {
+    return { year: 2026, monthIndex: 0, day: 1 };
+  }
+  return {
+    year: Number(match[1]),
+    monthIndex: Math.max(0, Math.min(11, Number(match[2]) - 1)),
+    day: Math.max(1, Number(match[3])),
+  };
+}
+
+function formatShortDay(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) {
+    return isoDate;
+  }
+  const utcDate = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  );
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(utcDate);
+}
+
+function formatAxisRupees(value: number): string {
+  if (!Number.isFinite(value) || value === 0) {
+    return '₹0';
+  }
+  if (Math.abs(value) >= 100000) {
+    return `₹${(value / 100000).toFixed(1)}L`;
+  }
+  if (Math.abs(value) >= 1000) {
+    return `₹${(value / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}k`;
+  }
+  return `₹${Math.round(value)}`;
+}
+
+interface TooltipEntry {
+  name?: string | number;
+  value?: number | string | ReadonlyArray<number | string>;
+  color?: string;
+  payload?: {
+    fill?: string;
+    percentage?: number;
+  };
+}
+
+function CurrencyChartTooltip({
+  active,
+  payload,
+  label,
+  currency,
+}: {
+  active?: boolean;
+  payload?: ReadonlyArray<TooltipEntry>;
+  label?: string | number;
+  currency: string;
+}) {
+  if (!active || !payload || payload.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md dark:border-slate-700 dark:bg-slate-900">
+      {label !== undefined && label !== '' && (
+        <p className="mb-1 font-semibold text-slate-900 dark:text-slate-100">
+          {String(label)}
+        </p>
+      )}
+      <div className="space-y-1">
+        {payload.map((entry, idx) => {
+          const numValue = Number(entry.value ?? 0);
+          const pct = entry.payload?.percentage;
+          const swatch = entry.color ?? entry.payload?.fill ?? '#475569';
+          return (
+            <div
+              key={`${String(entry.name ?? idx)}-${idx}`}
+              className="flex items-center justify-between gap-3"
+            >
+              <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: swatch }}
+                />
+                <span>{String(entry.name ?? '')}</span>
+              </span>
+              <span className="font-mono font-semibold text-slate-950 dark:text-slate-50">
+                {formatCurrency(numValue, currency)}
+                {typeof pct === 'number' ? ` (${pct}%)` : ''}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function getToneStyles(tone: InsightCard['tone']) {
+  switch (tone) {
+    case 'positive':
+      return {
+        dot: 'bg-emerald-500',
+        pill: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300',
+        defaultBadge: 'On Track',
+      };
+    case 'warning':
+      return {
+        dot: 'bg-amber-500',
+        pill: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300',
+        defaultBadge: 'Watch Spend',
+      };
+    case 'tip':
+      return {
+        dot: 'bg-indigo-500',
+        pill: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/50 dark:text-indigo-300',
+        defaultBadge: 'Tip',
+      };
+  }
+}
+
+export function InsightsPanel({
+  profile,
+  wallets,
+  transactions,
+  budgetProgress,
+  goals,
+  todayDate,
+  onOpenGoals,
+  onQuickAdd,
+}: InsightsPanelProps) {
+  const { year, monthIndex, day } = parseDateParts(todayDate);
+  const currentDayOfMonth = Math.max(1, day);
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const daysRemainingInMonth = Math.max(1, daysInMonth - currentDayOfMonth + 1);
+
+  const totalAvailableBalance = useMemo(
+    () => wallets.reduce((sum, wallet) => sum + wallet.balance, 0),
+    [wallets],
+  );
+
+  const analytics = useMemo(() => {
+    let monthlyIncome = 0;
+    let monthlyExpenses = 0;
+    const categoryTotals = new Map<
+      string,
+      { name: string; color: string; spent: number }
+    >();
+    const methodTotals = new Map<
+      PaymentMethod,
+      { count: number; total: number }
+    >();
+    const dailyTotals = new Map<
+      string,
+      { date: string; label: string; income: number; expense: number }
+    >();
+
+    for (const tx of transactions) {
+      const methodEntry = methodTotals.get(tx.payment_method) ?? {
+        count: 0,
+        total: 0,
+      };
+      methodEntry.count += 1;
+      methodEntry.total += tx.amount;
+      methodTotals.set(tx.payment_method, methodEntry);
+
+      const dayEntry = dailyTotals.get(tx.occurred_on) ?? {
+        date: tx.occurred_on,
+        label: formatShortDay(tx.occurred_on),
+        income: 0,
+        expense: 0,
+      };
+
+      if (tx.kind === 'income') {
+        monthlyIncome += tx.amount;
+        dayEntry.income += tx.amount;
+      } else {
+        monthlyExpenses += tx.amount;
+        dayEntry.expense += tx.amount;
+        const catEntry = categoryTotals.get(tx.category_id) ?? {
+          name: tx.category_name,
+          color: tx.category_color,
+          spent: 0,
+        };
+        catEntry.spent += tx.amount;
+        categoryTotals.set(tx.category_id, catEntry);
+      }
+
+      dailyTotals.set(tx.occurred_on, dayEntry);
+    }
+
+    const sortedCategories = Array.from(categoryTotals.values())
+      .sort((a, b) => b.spent - a.spent)
+      .map((cat) => ({
+        name: cat.name,
+        value: Math.round(cat.spent * 100) / 100,
+        fill: cat.color,
+        percentage:
+          monthlyExpenses > 0
+            ? Math.round((cat.spent / monthlyExpenses) * 100)
+            : 0,
+      }));
+
+    const dailyRhythm = Array.from(dailyTotals.values()).sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+
+    const methodMix = Array.from(methodTotals.entries()).sort(
+      (a, b) => b[1].total - a[1].total,
+    );
+
+    const budgetAlerts = budgetProgress.filter(
+      (item) => item.limit_amount > 0 && item.percentage >= 80,
+    );
+
+    return {
+      monthlyIncome,
+      monthlyExpenses,
+      sortedCategories,
+      dailyRhythm,
+      methodMix,
+      budgetAlerts,
+    };
+  }, [transactions, budgetProgress]);
+
+  const avgDailySpend = analytics.monthlyExpenses / currentDayOfMonth;
+  const safeDailySpend =
+    Math.max(0, totalAvailableBalance) / daysRemainingInMonth;
+  const runwayDays =
+    avgDailySpend > 0
+      ? totalAvailableBalance <= 0
+        ? 0
+        : Math.floor(totalAvailableBalance / avgDailySpend)
+      : daysRemainingInMonth;
+  const runwayCoveragePercent =
+    avgDailySpend > 0
+      ? Math.min(100, Math.round((runwayDays / daysInMonth) * 100))
+      : 100;
+  const runwayBarClass =
+    avgDailySpend <= 0 || runwayDays >= daysRemainingInMonth
+      ? 'bg-emerald-600'
+      : runwayDays >= Math.ceil(daysRemainingInMonth * 0.5)
+        ? 'bg-amber-500'
+        : 'bg-red-600';
+
+  const snapshot: InsightsSnapshot = useMemo(
+    () => ({
+      persona: profile.persona,
+      currency: profile.currency,
+      totalBalance: totalAvailableBalance,
+      wallets: wallets.map((w) => ({
+        name: w.name,
+        type: w.type,
+        balance: w.balance,
+      })),
+      monthlyIncome: analytics.monthlyIncome,
+      monthlyExpenses: analytics.monthlyExpenses,
+      currentDayOfMonth,
+      daysInMonth,
+      daysRemainingInMonth,
+      avgDailySpend,
+      safeDailySpend,
+      categoryBreakdown: analytics.sortedCategories.map((c) => ({
+        name: c.name,
+        spent: c.value,
+        percentage: c.percentage,
+      })),
+      spendingLimits: budgetProgress.map((b) => ({
+        categoryName: b.category_name,
+        spent: b.spent_amount,
+        limit: b.limit_amount,
+        percentage: b.percentage,
+      })),
+      goals: goals.map((g) => ({
+        name: g.name,
+        saved: g.saved_amount,
+        target: g.target_amount,
+        percentage:
+          g.target_amount > 0
+            ? Math.round((g.saved_amount / g.target_amount) * 100)
+            : 0,
+      })),
+    }),
+    [
+      profile.persona,
+      profile.currency,
+      totalAvailableBalance,
+      wallets,
+      analytics.monthlyIncome,
+      analytics.monthlyExpenses,
+      analytics.sortedCategories,
+      currentDayOfMonth,
+      daysInMonth,
+      daysRemainingInMonth,
+      avgDailySpend,
+      safeDailySpend,
+      budgetProgress,
+      goals,
+    ],
+  );
+
+  // SpendWise AI Coach state
+  const [coachCards, setCoachCards] = useState<InsightCard[]>(() =>
+    buildFallbackInsights(snapshot),
+  );
+  const [coachSource, setCoachSource] = useState<'gemini' | 'fallback'>(
+    'fallback',
+  );
+  const [coachReason, setCoachReason] = useState<string | null>(null);
+  const [isRefreshingCoach, setIsRefreshingCoach] = useState(false);
+
+  const [questionInput, setQuestionInput] = useState('');
+  const [answerText, setAnswerText] = useState<string | null>(null);
+  const [answerSource, setAnswerSource] = useState<'gemini' | 'fallback' | null>(
+    null,
+  );
+  const [answerReason, setAnswerReason] = useState<string | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [isAsking, setIsAsking] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCoachCards() {
+      try {
+        const response = await fetch('/api/insights', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ snapshot }),
+        });
+
+        if (cancelled) {
+          return;
+        }
+
+        if (!response.ok) {
+          setCoachSource('fallback');
+          setCoachReason(`Insights API returned HTTP ${response.status}.`);
+          return;
+        }
+
+        const data = (await response.json()) as {
+          cards?: InsightCard[];
+          source?: 'gemini' | 'fallback';
+          reason?: string;
+        };
+        if (!cancelled && Array.isArray(data.cards) && data.cards.length > 0) {
+          setCoachCards(data.cards);
+          const nextSource = data.source === 'gemini' ? 'gemini' : 'fallback';
+          setCoachSource(nextSource);
+          setCoachReason(
+            nextSource === 'fallback'
+              ? data.reason ?? 'Using local smart insights.'
+              : null,
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setCoachSource('fallback');
+          setCoachReason('Could not reach /api/insights.');
+        }
+      }
+    }
+
+    void loadCoachCards();
+    return () => {
+      cancelled = true;
+    };
+  }, [snapshot]);
+
+  async function handleRefreshInsights() {
+    setIsRefreshingCoach(true);
+    try {
+      const response = await fetch('/api/insights', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ snapshot }),
+      });
+
+      if (response.ok) {
+        const data = (await response.json()) as {
+          cards?: InsightCard[];
+          source?: 'gemini' | 'fallback';
+          reason?: string;
+        };
+        if (Array.isArray(data.cards) && data.cards.length > 0) {
+          setCoachCards(data.cards);
+          const nextSource = data.source === 'gemini' ? 'gemini' : 'fallback';
+          setCoachSource(nextSource);
+          setCoachReason(
+            nextSource === 'fallback'
+              ? data.reason ?? 'Using local smart insights.'
+              : null,
+          );
+        }
+      } else {
+        setCoachCards(buildFallbackInsights(snapshot));
+        setCoachSource('fallback');
+        setCoachReason(`Insights API returned HTTP ${response.status}.`);
+      }
+    } catch {
+      setCoachCards(buildFallbackInsights(snapshot));
+      setCoachSource('fallback');
+      setCoachReason('Could not reach /api/insights.');
+    } finally {
+      setIsRefreshingCoach(false);
+    }
+  }
+
+  async function submitQuestion(rawQuestion: string) {
+    const trimmed = rawQuestion.trim();
+    if (!trimmed) {
+      setAskError('Enter a question for SpendWise AI.');
+      return;
+    }
+
+    setAskError(null);
+    setIsAsking(true);
+    try {
+      const response = await fetch('/api/insights', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ snapshot, question: trimmed }),
+      });
+
+      if (!response.ok) {
+        setAskError('Could not fetch an answer right now. Please try again.');
+        setIsAsking(false);
+        return;
+      }
+
+      const data = (await response.json()) as {
+        answer?: string;
+        source?: 'gemini' | 'fallback';
+        reason?: string;
+      };
+
+      if (typeof data.answer === 'string' && data.answer.trim().length > 0) {
+        setAnswerText(data.answer.trim());
+        const nextSource = data.source === 'gemini' ? 'gemini' : 'fallback';
+        setAnswerSource(nextSource);
+        setAnswerReason(
+          nextSource === 'fallback'
+            ? data.reason ?? 'Answered via local smart engine.'
+            : null,
+        );
+      } else {
+        setAskError('Received an empty response. Please try again.');
+      }
+    } catch {
+      setAskError('Unable to reach insights service. Please try again.');
+    } finally {
+      setIsAsking(false);
+    }
+  }
+
+  function handleAskFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submitQuestion(questionInput);
+  }
+
+  // Quick "Can I Spend This?" check state
+  const [quickSpendInput, setQuickSpendInput] = useState('250');
+  const [checkedSpendAmount, setCheckedSpendAmount] = useState<number | null>(
+    null,
+  );
+  const [quickSpendError, setQuickSpendError] = useState<string | null>(null);
+
+  const spendCheckImpact = useMemo(() => {
+    if (checkedSpendAmount === null || checkedSpendAmount <= 0) {
+      return null;
+    }
+
+    const remainingBalance = totalAvailableBalance - checkedSpendAmount;
+    const remainingPositive = Math.max(0, remainingBalance);
+    const futureDays = daysRemainingInMonth > 1 ? daysRemainingInMonth - 1 : 1;
+    const newDailyBudget = remainingPositive / futureDays;
+    const newRunwayDays =
+      avgDailySpend > 0
+        ? remainingBalance <= 0
+          ? 0
+          : Math.floor(remainingBalance / avgDailySpend)
+        : null;
+
+    const status =
+      remainingBalance < 0
+        ? {
+            label: 'Over Balance',
+            dot: 'bg-red-500',
+            pill: 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300',
+          }
+        : (safeDailySpend > 0 && checkedSpendAmount > safeDailySpend) ||
+            (newRunwayDays !== null && newRunwayDays < futureDays)
+          ? {
+              label: 'Tight Pace',
+              dot: 'bg-amber-500',
+              pill: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300',
+            }
+          : {
+              label: 'Fits Budget',
+              dot: 'bg-emerald-500',
+              pill: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300',
+            };
+
+    return {
+      amount: checkedSpendAmount,
+      remainingBalance,
+      futureDays,
+      newDailyBudget,
+      newRunwayDays,
+      status,
+    };
+  }, [
+    checkedSpendAmount,
+    totalAvailableBalance,
+    daysRemainingInMonth,
+    avgDailySpend,
+    safeDailySpend,
+  ]);
+
+  function handleQuickSpendCheck(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = Number(quickSpendInput);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setQuickSpendError('Enter an amount greater than 0.');
+      return;
+    }
+    setQuickSpendError(null);
+    setCheckedSpendAmount(parsed);
+  }
+
+  function handleAskAboutQuickSpend() {
+    const parsed = Number(quickSpendInput);
+    const targetAmount =
+      Number.isFinite(parsed) && parsed > 0 ? parsed : checkedSpendAmount;
+    if (!targetAmount || targetAmount <= 0) {
+      setQuickSpendError('Enter an amount greater than 0.');
+      return;
+    }
+    setQuickSpendError(null);
+    setCheckedSpendAmount(targetAmount);
+    const prompt = `Can I afford to spend ${formatCurrency(targetAmount, profile.currency)} today? Explain how it affects my remaining balance, monthly limits, and goals.`;
+    setQuestionInput(prompt);
+    void submitQuestion(prompt);
+  }
+
+  // Goal Finish-Line Predictor state
+  const [selectedGoalId, setSelectedGoalId] = useState<string>(
+    () => goals[0]?.id ?? '',
+  );
+  const [monthlySaveRate, setMonthlySaveRate] = useState<number>(2000);
+
+  const selectedGoal =
+    goals.find((g) => g.id === selectedGoalId) ?? goals[0] ?? null;
+
+  const goalPrediction = useMemo(() => {
+    if (!selectedGoal) {
+      return null;
+    }
+    const remaining = Math.max(
+      0,
+      selectedGoal.target_amount - selectedGoal.saved_amount,
+    );
+    const isReached = selectedGoal.saved_amount >= selectedGoal.target_amount;
+    const progressPct =
+      selectedGoal.target_amount > 0
+        ? Math.min(
+            100,
+            Math.round(
+              (selectedGoal.saved_amount / selectedGoal.target_amount) * 100,
+            ),
+          )
+        : 0;
+    const monthsNeeded =
+      remaining > 0 ? Math.ceil(remaining / Math.max(1, monthlySaveRate)) : 0;
+    const projectedDate = new Date(
+      Date.UTC(year, monthIndex + monthsNeeded, 1),
+    );
+    const targetMonthYear = new Intl.DateTimeFormat('en-IN', {
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(projectedDate);
+
+    return {
+      remaining,
+      isReached,
+      progressPct,
+      monthsNeeded,
+      targetMonthYear,
+    };
+  }, [selectedGoal, monthlySaveRate, year, monthIndex]);
+
+  return (
+    <div className="space-y-6">
+      {/* SpendWise AI Coach + Ask SpendWise AI */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-indigo-600">
+              <Sparkles aria-hidden="true" className="h-4 w-4" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
+                  SpendWise AI Coach
+                </h2>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    coachSource === 'gemini'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                      : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                  }`}
+                >
+                  {coachSource === 'gemini'
+                    ? 'Live Gemini AI'
+                    : 'Offline Smart Engine'}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                Plain-English coaching and Q&amp;A based on your real wallet
+                balances, limits, and goals.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={isRefreshingCoach}
+            onClick={() => void handleRefreshInsights()}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 ${isRefreshingCoach ? 'animate-spin' : ''}`}
+            />
+            <span>
+              {isRefreshingCoach ? 'Refreshing...' : 'Refresh Insights'}
+            </span>
+          </button>
+        </div>
+
+        {coachSource === 'fallback' && coachReason && (
+          <p
+            role="status"
+            className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300"
+          >
+            Fallback active: {coachReason}
+          </p>
+        )}
+
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+          {coachCards.map((card, index) => {
+            const styles = getToneStyles(card.tone);
+            const badgeText = card.badge?.trim() || styles.defaultBadge;
+            const spanClass =
+              coachCards.length === 1 || (coachCards.length === 3 && index === 0)
+                ? 'md:col-span-2'
+                : '';
+
+            return (
+              <div
+                key={`${card.title}-${index}`}
+                className={`rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40 ${spanClass}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                    {card.title}
+                  </h3>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${styles.pill}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${styles.dot}`}
+                    />
+                    {badgeText}
+                  </span>
+                </div>
+
+                {card.metric?.trim() && (
+                  <p className="mt-2 font-mono text-lg font-bold tracking-tight tabular-nums text-slate-950 dark:text-slate-50">
+                    {card.metric.trim()}
+                  </p>
+                )}
+
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {card.message}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Quick "Can I Spend This?" Check */}
+        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <Calculator
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400"
+                />
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
+                  Can I Spend This?
+                </p>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Preview how an unplanned expense today shifts your cash runway.
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleQuickSpendCheck}
+              className="flex w-full items-center gap-2 sm:w-auto"
+            >
+              <div className="relative flex-1 sm:w-32">
+                <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {profile.currency === 'INR' ? '₹' : profile.currency}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="1"
+                  step="any"
+                  value={quickSpendInput}
+                  onChange={(event) => {
+                    setQuickSpendInput(event.target.value);
+                    if (quickSpendError) {
+                      setQuickSpendError(null);
+                    }
+                  }}
+                  placeholder="250"
+                  aria-label="Planned spend amount to check"
+                  className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-7 font-mono text-sm font-semibold tabular-nums text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+              <button
+                type="submit"
+                className="shrink-0 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-slate-200"
+              >
+                Check
+              </button>
+            </form>
+          </div>
+
+          {quickSpendError && (
+            <p
+              role="alert"
+              className="mt-2 text-xs font-medium text-red-700 dark:text-red-400"
+            >
+              {quickSpendError}
+            </p>
+          )}
+
+          {spendCheckImpact && (
+            <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700/80">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    After{' '}
+                    <span className="font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
+                      {formatCurrency(spendCheckImpact.amount, profile.currency)}
+                    </span>{' '}
+                    today:
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${spendCheckImpact.status.pill}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${spendCheckImpact.status.dot}`}
+                    />
+                    {spendCheckImpact.status.label}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isAsking}
+                  onClick={handleAskAboutQuickSpend}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 transition-colors hover:text-indigo-900 disabled:opacity-50 dark:text-indigo-400 dark:hover:text-indigo-300"
+                >
+                  <span>Ask AI Coach</span>
+                  <ArrowRight aria-hidden="true" className="h-3 w-3" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Remaining Balance
+                  </p>
+                  <p
+                    className={`mt-1 font-mono text-sm font-bold tabular-nums ${
+                      spendCheckImpact.remainingBalance < 0
+                        ? 'text-red-700 dark:text-red-400'
+                        : 'text-slate-950 dark:text-slate-50'
+                    }`}
+                  >
+                    {formatCurrency(
+                      spendCheckImpact.remainingBalance,
+                      profile.currency,
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    From{' '}
+                    <span className="font-mono tabular-nums">
+                      {formatCurrency(totalAvailableBalance, profile.currency)}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Daily Budget Left
+                  </p>
+                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-slate-950 dark:text-slate-50">
+                    {formatCurrency(
+                      spendCheckImpact.newDailyBudget,
+                      profile.currency,
+                    )}{' '}
+                    / day
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {daysRemainingInMonth > 1
+                      ? `For next ${spendCheckImpact.futureDays} ${spendCheckImpact.futureDays === 1 ? 'day' : 'days'} (was ${formatCurrency(safeDailySpend, profile.currency)})`
+                      : 'Last day of month'}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Days Left at Pace
+                  </p>
+                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-slate-950 dark:text-slate-50">
+                    {spendCheckImpact.newRunwayDays === null
+                      ? '—'
+                      : `${spendCheckImpact.newRunwayDays} ${spendCheckImpact.newRunwayDays === 1 ? 'day' : 'days'}`}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {spendCheckImpact.newRunwayDays === null
+                      ? 'No spend pace recorded yet'
+                      : `Was ${runwayDays}d at ${formatCurrency(avgDailySpend, profile.currency)}/day`}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
+            Ask SpendWise AI
+          </p>
+
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {QUICK_QUESTIONS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={isAsking}
+                onClick={() => {
+                  setQuestionInput(chip);
+                  void submitQuestion(chip);
+                }}
+                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
+          <form
+            onSubmit={handleAskFormSubmit}
+            className="mt-3 flex flex-col gap-2 sm:flex-row"
+          >
+            <input
+              type="text"
+              maxLength={240}
+              disabled={isAsking}
+              value={questionInput}
+              onChange={(event) => setQuestionInput(event.target.value)}
+              placeholder="Ask anything about your balances, spending, or goals..."
+              aria-label="Ask SpendWise AI a financial question"
+              className="block w-full flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+            />
+            <button
+              type="submit"
+              disabled={isAsking}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 dark:bg-indigo-600 dark:hover:bg-indigo-500 sm:text-sm"
+            >
+              <Send aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>{isAsking ? 'Thinking...' : 'Ask'}</span>
+            </button>
+          </form>
+
+          {askError && (
+            <p
+              role="alert"
+              className="mt-2 text-xs font-medium text-red-700 dark:text-red-400"
+            >
+              {askError}
+            </p>
+          )}
+
+          {answerText && (
+            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  Coach Answer
+                </span>
+                {answerSource && (
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                      answerSource === 'gemini'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                    }`}
+                  >
+                    {answerSource === 'gemini'
+                      ? 'Live Gemini AI'
+                      : 'Offline Smart Engine'}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                {answerText}
+              </p>
+              {answerSource === 'fallback' && answerReason && (
+                <p className="mt-2 text-[11px] text-amber-800 dark:text-amber-300">
+                  Fallback note: {answerReason}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Hero Card: How Long Your Money Will Last */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
+              How Long Your Money Will Last
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+              Estimates how many days your current balance will cover and your
+              daily budget for the remaining {daysRemainingInMonth}{' '}
+              {daysRemainingInMonth === 1 ? 'day' : 'days'} (day{' '}
+              {currentDayOfMonth} of {daysInMonth}).
+            </p>
+          </div>
+          <span className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            Balance: {formatCurrency(totalAvailableBalance, profile.currency)}
+          </span>
+        </div>
+
+        {avgDailySpend <= 0 ? (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <p className="text-sm font-medium text-emerald-950 dark:text-emerald-100">
+              No expenses recorded yet this month — your full{' '}
+              <span className="font-mono font-bold">
+                {formatCurrency(totalAvailableBalance, profile.currency)}
+              </span>{' '}
+              is intact.
+            </p>
+            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-emerald-200/80 pt-3 dark:border-emerald-900/60">
+              <span className="text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
+                Daily Budget to Last Month ({daysRemainingInMonth} days left)
+              </span>
+              <span className="font-mono text-xl font-bold text-emerald-800 dark:text-emerald-300">
+                {formatCurrency(safeDailySpend, profile.currency)} / day
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                  Days Left at This Pace
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-slate-950 dark:text-slate-50">
+                  {runwayDays} {runwayDays === 1 ? 'day' : 'days'}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                  At current daily pace
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                  Daily Average Spent
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-slate-950 dark:text-slate-50">
+                  {formatCurrency(avgDailySpend, profile.currency)}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                  Across {currentDayOfMonth}{' '}
+                  {currentDayOfMonth === 1 ? 'day' : 'days'} so far
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-indigo-300">
+                  Daily Budget to Last Month
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-indigo-900 dark:text-indigo-200">
+                  {formatCurrency(safeDailySpend, profile.currency)}
+                </p>
+                <p className="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-300/80">
+                  For remaining {daysRemainingInMonth} days
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  Days covered vs. {daysInMonth}-day month
+                </span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                  {runwayDays} / {daysRemainingInMonth} days needed
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Days covered at current spending pace"
+                aria-valuenow={runwayCoveragePercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${runwayBarClass}`}
+                  style={{ width: `${runwayCoveragePercent}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Interactive Goal Finish-Line Predictor */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
+              Goal Finish-Line Predictor
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+              Move the slider to see which month you will reach 100% of your
+              chosen savings goal.
+            </p>
+          </div>
+          {goals.length > 0 && selectedGoal && (
+            <select
+              aria-label="Select savings goal to predict"
+              value={selectedGoal.id}
+              onChange={(event) => setSelectedGoalId(event.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              {goals.map((goal) => (
+                <option key={goal.id} value={goal.id}>
+                  {goal.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {!selectedGoal || !goalPrediction ? (
+          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-slate-800/40">
+            <div className="flex items-center gap-3">
+              <PiggyBank
+                aria-hidden="true"
+                className="h-6 w-6 shrink-0 text-slate-400"
+              />
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                No savings goals yet. Create a goal to predict your target
+                finish month.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenGoals}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            >
+              <span>Create Goal</span>
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : goalPrediction.isReached ? (
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+                  {selectedGoal.name}
+                </span>
+                <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
+                  Goal Reached!
+                </span>
+              </div>
+              <p className="mt-1 font-mono text-sm text-emerald-900 dark:text-emerald-200">
+                {formatCurrency(selectedGoal.saved_amount, profile.currency)} /{' '}
+                {formatCurrency(selectedGoal.target_amount, profile.currency)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenGoals}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+            >
+              <span>Manage Goals</span>
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                  Saved So Far
+                </p>
+                <p className="mt-1 font-mono text-lg font-bold text-slate-950 dark:text-slate-50">
+                  {formatCurrency(selectedGoal.saved_amount, profile.currency)}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {goalPrediction.progressPct}% of{' '}
+                  {formatCurrency(selectedGoal.target_amount, profile.currency)}
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                  Remaining
+                </p>
+                <p className="mt-1 font-mono text-lg font-bold text-slate-950 dark:text-slate-50">
+                  {formatCurrency(goalPrediction.remaining, profile.currency)}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Needed to reach 100%
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-indigo-300">
+                  Estimated Finish
+                </p>
+                <p className="mt-1 font-mono text-lg font-bold text-indigo-950 dark:text-indigo-200">
+                  {goalPrediction.targetMonthYear}
+                </p>
+                <p className="text-xs text-indigo-800/80 dark:text-indigo-300/80">
+                  ~{goalPrediction.monthsNeeded}{' '}
+                  {goalPrediction.monthsNeeded === 1 ? 'month' : 'months'} at{' '}
+                  {formatCurrency(monthlySaveRate, profile.currency)}/mo
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="goal-monthly-slider"
+                  className="text-xs font-semibold text-slate-800 dark:text-slate-200"
+                >
+                  Monthly Savings Contribution
+                </label>
+                <span className="font-mono text-sm font-bold text-slate-950 dark:text-slate-50">
+                  {formatCurrency(monthlySaveRate, profile.currency)} / month
+                </span>
+              </div>
+              <input
+                id="goal-monthly-slider"
+                type="range"
+                min={200}
+                max={10000}
+                step={100}
+                value={monthlySaveRate}
+                onChange={(event) =>
+                  setMonthlySaveRate(Number(event.target.value))
+                }
+                className="mt-3 w-full accent-slate-900 dark:accent-indigo-500"
+              />
+              <div className="mt-1 flex justify-between font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                <span>₹200</span>
+                <span>₹5,000</span>
+                <span>₹10,000</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Charts Row: Where Your Money Went + Inflow vs. Outflow Rhythm */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+                Where Your Money Went
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                Shows what share of this month&apos;s spending went into each
+                category.
+              </p>
+            </div>
+            {analytics.monthlyExpenses > 0 && (
+              <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
+                {formatCurrency(analytics.monthlyExpenses, profile.currency)}
+              </span>
+            )}
+          </div>
+
+          {analytics.sortedCategories.length === 0 ? (
+            <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-slate-700 dark:bg-slate-800/40">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                No expenses recorded yet this month.
+              </p>
+              <button
+                type="button"
+                onClick={onQuickAdd}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600"
+              >
+                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Add Expense</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="mt-4 h-64 w-full min-w-0">
+                <ResponsiveContainer
+                  width="100%"
+                  height="100%"
+                  minWidth={0}
+                  initialDimension={{ width: 320, height: 256 }}
+                >
+                  <PieChart>
+                    <Pie
+                      data={analytics.sortedCategories}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={56}
+                      outerRadius={88}
+                      paddingAngle={2}
+                      stroke="none"
+                    />
+                    <Tooltip
+                      content={
+                        <CurrencyChartTooltip currency={profile.currency} />
+                      }
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+
+              <ul className="mt-3 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                {analytics.sortedCategories.map((cat) => (
+                  <li
+                    key={cat.name}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: cat.fill }}
+                      />
+                      <span className="truncate">{cat.name}</span>
+                    </span>
+                    <span className="shrink-0 font-mono font-semibold text-slate-950 dark:text-slate-50">
+                      {formatCurrency(cat.value, profile.currency)} (
+                      {cat.percentage}%)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+              Money In vs. Money Out
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+              Compares the money you received against what you spent on each day
+              this month.
+            </p>
+          </div>
+
+          {analytics.dailyRhythm.length === 0 ? (
+            <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-slate-700 dark:bg-slate-800/40">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                Add income or expense entries to compare money in vs. money out.
+              </p>
+              <button
+                type="button"
+                onClick={onQuickAdd}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600"
+              >
+                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Add Transaction</span>
+              </button>
+            </div>
+          ) : (
+            <div className="mt-4 h-64 w-full min-w-0">
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                initialDimension={{ width: 320, height: 256 }}
+              >
+                <BarChart
+                  data={analytics.dailyRhythm}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="#cbd5e1"
+                    opacity={0.5}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={formatAxisRupees}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    content={
+                      <CurrencyChartTooltip currency={profile.currency} />
+                    }
+                  />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Bar
+                    dataKey="income"
+                    name="Money Received"
+                    fill="#059669"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="expense"
+                    name="Expenses"
+                    fill="#dc2626"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Existing Metrics: Payment Method Mix & Spending Limit Alerts */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+            Payment Method Mix
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+            Breaks down how much you moved through UPI, cash, cards, and bank
+            transfers.
+          </p>
+          {analytics.methodMix.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+              No transactions logged yet this month.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+              {analytics.methodMix.map(([method, stats]) => (
+                <li
+                  key={method}
+                  className="flex items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
+                >
+                  <div>
+                    <p className="font-medium text-slate-900 dark:text-slate-100">
+                      {PAYMENT_METHOD_LABELS[method]}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {stats.count} {stats.count === 1 ? 'entry' : 'entries'}
+                    </p>
+                  </div>
+                  <span className="font-mono font-semibold text-slate-950 dark:text-slate-50">
+                    {formatCurrency(stats.total, profile.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+            Spending Limit Alerts
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+            Highlights categories where you have already used 80% or more of
+            your monthly limit.
+          </p>
+          {analytics.budgetAlerts.length === 0 ? (
+            <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">
+              All expense categories with spending limits are below 80% usage.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {analytics.budgetAlerts.map((alert) => {
+                const isOver = alert.percentage >= 100;
+                return (
+                  <li
+                    key={alert.category_id}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                      isOver
+                        ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200'
+                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200'
+                    }`}
+                  >
+                    <span className="truncate">{alert.category_name}</span>
+                    <span className="shrink-0 font-mono">
+                      {alert.percentage}% (
+                      {formatCurrency(alert.spent_amount, profile.currency)} /{' '}
+                      {formatCurrency(alert.limit_amount, profile.currency)})
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+

@@ -33,6 +33,7 @@ import {
 import { AddTransactionModal } from '@/components/AddTransactionModal';
 import { AppShell, type NavSection } from '@/components/AppShell';
 import { InlineAddCategoryForm } from '@/components/InlineAddCategoryForm';
+import { InsightsPanel } from '@/components/InsightsPanel';
 import { formatCurrency, formatDateLabel } from '@/lib/format';
 import { PERSONA_PRESETS } from '@/lib/persona-presets';
 import {
@@ -42,7 +43,6 @@ import {
   type BudgetWithCategory,
   type CategoryRecord,
   type GoalContributionRecord,
-  type PaymentMethod,
   type SavingsGoalRecord,
   type TransactionRecord,
   type TransactionType,
@@ -1224,6 +1224,7 @@ function BudgetsAndGoalsSection({
   const [showNewGoalForm, setShowNewGoalForm] = useState(false);
   const [newGoalName, setNewGoalName] = useState('');
   const [newGoalTarget, setNewGoalTarget] = useState('');
+  const [newGoalInitialSaved, setNewGoalInitialSaved] = useState('0');
   const [goalFormError, setGoalFormError] = useState<string | null>(null);
   const [isCreatingGoal, setIsCreatingGoal] = useState(false);
 
@@ -1413,11 +1414,19 @@ function BudgetsAndGoalsSection({
       return;
     }
 
+    const trimmedInitial = newGoalInitialSaved.trim();
+    const parsedInitial = trimmedInitial === '' ? 0 : Number(trimmedInitial);
+    if (!Number.isFinite(parsedInitial) || parsedInitial < 0) {
+      setGoalFormError('Already saved amount must be ₹0 or greater.');
+      return;
+    }
+
     setIsCreatingGoal(true);
     try {
       const result = await createSavingsGoal({
         name: newGoalName.trim(),
         targetAmount: parsedTarget,
+        initialSaved: parsedInitial,
       });
 
       if (!result.ok) {
@@ -1428,6 +1437,7 @@ function BudgetsAndGoalsSection({
 
       setNewGoalName('');
       setNewGoalTarget('');
+      setNewGoalInitialSaved('0');
       setShowNewGoalForm(false);
       setIsCreatingGoal(false);
       router.refresh();
@@ -2038,7 +2048,7 @@ function BudgetsAndGoalsSection({
                 onSubmit={handleCreateGoal}
                 className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
               >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <label
                       htmlFor="goal-name"
@@ -2089,6 +2099,36 @@ function BudgetsAndGoalsSection({
                       />
                     </div>
                   </div>
+                  <div>
+                    <label
+                      htmlFor="goal-initial-saved"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      Already Saved (Before This App)
+                    </label>
+                    <div className="relative mt-1">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                      >
+                        ₹
+                      </span>
+                      <input
+                        id="goal-initial-saved"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        disabled={isCreatingGoal}
+                        value={newGoalInitialSaved}
+                        onChange={(event) =>
+                          setNewGoalInitialSaved(event.target.value)
+                        }
+                        placeholder="0"
+                        className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {goalFormError && (
@@ -2103,6 +2143,7 @@ function BudgetsAndGoalsSection({
                     disabled={isCreatingGoal}
                     onClick={() => {
                       setShowNewGoalForm(false);
+                      setNewGoalInitialSaved('0');
                       setGoalFormError(null);
                     }}
                     className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
@@ -2523,8 +2564,9 @@ function BudgetsAndGoalsSection({
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="min-w-0">
                                     <p className="truncate font-medium text-slate-900">
-                                      {item.wallet_name ?? 'Removed wallet'}
-                                      {item.note ? ` · ${item.note}` : ''}
+                                      {item.wallet_id === null
+                                        ? item.note || 'Previous Savings'
+                                        : `${item.wallet_name ?? 'Removed wallet'}${item.note ? ` · ${item.note}` : ''}`}
                                     </p>
                                     <p className="text-slate-500">
                                       {formatDateLabel(item.occurred_on)}
@@ -2692,202 +2734,6 @@ function BudgetsAndGoalsSection({
   );
 }
 
-function InsightsSection({
-  profile,
-  categories,
-  budgets,
-  transactions,
-  onQuickAdd,
-}: {
-  profile: UserProfile;
-  categories: CategoryRecord[];
-  budgets: BudgetWithCategory[];
-  transactions: TransactionRecord[];
-  onQuickAdd: () => void;
-}) {
-  if (transactions.length === 0) {
-    return (
-      <div className="space-y-6">
-        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <h2 className="text-base font-semibold text-slate-950">
-            Insights require transaction history
-          </h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">
-            No analytics or spend breakdowns are synthesized without real
-            entries. Add your first transaction to see category share, payment
-            method mix, and spending limit alerts.
-          </p>
-          <button
-            type="button"
-            onClick={onQuickAdd}
-            className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
-          >
-            <Plus aria-hidden="true" className="h-4 w-4" />
-            <span>Add Transaction</span>
-          </button>
-        </section>
-      </div>
-    );
-  }
-
-  let totalExpenses = 0;
-  const expenseByCategory = new Map<
-    string,
-    { name: string; color: string; total: number }
-  >();
-  const totalsByMethod = new Map<
-    PaymentMethod,
-    { count: number; total: number }
-  >();
-
-  for (const tx of transactions) {
-    const methodEntry = totalsByMethod.get(tx.payment_method) ?? {
-      count: 0,
-      total: 0,
-    };
-    methodEntry.count += 1;
-    methodEntry.total += tx.amount;
-    totalsByMethod.set(tx.payment_method, methodEntry);
-
-    if (tx.kind === 'expense') {
-      totalExpenses += tx.amount;
-      const existing = expenseByCategory.get(tx.category_id) ?? {
-        name: tx.category_name,
-        color: tx.category_color,
-        total: 0,
-      };
-      existing.total += tx.amount;
-      expenseByCategory.set(tx.category_id, existing);
-    }
-  }
-
-  const topCategories = Array.from(expenseByCategory.values()).sort(
-    (a, b) => b.total - a.total,
-  );
-  const methodMix = Array.from(totalsByMethod.entries()).sort(
-    (a, b) => b[1].total - a[1].total,
-  );
-  const budgetAlerts = computeBudgetProgress(
-    categories,
-    budgets,
-    transactions,
-  ).filter((item) => item.limit_amount > 0 && item.percentage >= 80);
-
-  return (
-    <div className="space-y-6">
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-semibold text-slate-950">
-            Expense Breakdown by Category
-          </h2>
-          {topCategories.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-600">
-              No expense entries logged yet this month.
-            </p>
-          ) : (
-            <ul className="mt-4 space-y-3">
-              {topCategories.map((cat) => {
-                const share =
-                  totalExpenses > 0
-                    ? Math.round((cat.total / totalExpenses) * 100)
-                    : 0;
-                return (
-                  <li key={cat.name} className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="flex min-w-0 items-center gap-2 font-medium text-slate-900">
-                        <span
-                          aria-hidden="true"
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                        <span className="truncate">{cat.name}</span>
-                      </span>
-                      <span className="shrink-0 font-mono text-xs font-semibold text-slate-800 sm:text-sm">
-                        {formatCurrency(cat.total, profile.currency)} ({share}%)
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{
-                          width: `${share}%`,
-                          backgroundColor: cat.color,
-                        }}
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-slate-950">
-              Payment Method Mix
-            </h2>
-            <ul className="mt-4 divide-y divide-slate-100">
-              {methodMix.map(([method, stats]) => (
-                <li
-                  key={method}
-                  className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-sm"
-                >
-                  <div>
-                    <p className="font-medium text-slate-900">
-                      {PAYMENT_METHOD_LABELS[method]}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      {stats.count} {stats.count === 1 ? 'entry' : 'entries'}
-                    </p>
-                  </div>
-                  <span className="font-mono font-semibold text-slate-950">
-                    {formatCurrency(stats.total, profile.currency)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-slate-950">
-              Spending Limit Alerts
-            </h2>
-            {budgetAlerts.length === 0 ? (
-              <p className="mt-2 text-sm text-emerald-700">
-                All expense categories with spending limits are below 80% usage.
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-2">
-                {budgetAlerts.map((alert) => {
-                  const isOver = alert.percentage >= 100;
-                  return (
-                    <li
-                      key={alert.category_id}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${
-                        isOver
-                          ? 'border-red-200 bg-red-50 text-red-800'
-                          : 'border-amber-200 bg-amber-50 text-amber-800'
-                      }`}
-                    >
-                      <span className="truncate">{alert.category_name}</span>
-                      <span className="shrink-0 font-mono">
-                        {alert.percentage}% (
-                        {formatCurrency(alert.spent_amount, profile.currency)} /{' '}
-                        {formatCurrency(alert.limit_amount, profile.currency)})
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
 export function DashboardClient({
   profile,
   categories,
@@ -2911,6 +2757,11 @@ export function DashboardClient({
   const totalBudgetLimit = budgets.reduce(
     (sum, item) => sum + item.limit_amount,
     0,
+  );
+  const budgetProgress = computeBudgetProgress(
+    categories,
+    budgets,
+    transactions,
   );
 
   function openGoalsTab() {
@@ -2967,11 +2818,14 @@ export function DashboardClient({
           />
         )}
         {activeSection === 'insights' && (
-          <InsightsSection
+          <InsightsPanel
             profile={profile}
-            categories={categories}
-            budgets={budgets}
+            wallets={wallets}
             transactions={transactions}
+            budgetProgress={budgetProgress}
+            goals={goals}
+            todayDate={todayDate}
+            onOpenGoals={openGoalsTab}
             onQuickAdd={() => setIsAddModalOpen(true)}
           />
         )}

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getCurrentMonthStart } from '@/lib/format';
+import { getCurrentMonthStart, getTodayDateString } from '@/lib/format';
 import { createClient } from '@/lib/supabase/server';
 import {
   PAYMENT_METHODS,
@@ -61,6 +61,7 @@ export interface CreateCategoryInput {
 export interface CreateSavingsGoalInput {
   name: string;
   targetAmount: number;
+  initialSaved?: number;
 }
 
 export interface AddGoalContributionInput {
@@ -724,19 +725,59 @@ export async function createSavingsGoal(
     };
   }
 
-  const { supabase, user } = auth;
-  const { error: insertError } = await supabase.from('savings_goals').insert({
-    user_id: user.id,
-    name: trimmedName,
-    target_amount: roundAmount(input.targetAmount),
-    saved_amount: 0,
-  });
-
-  if (insertError) {
+  const rawInitialSaved = input.initialSaved ?? 0;
+  if (!Number.isFinite(rawInitialSaved) || rawInitialSaved < 0) {
     return {
       ok: false,
-      error: `Could not create savings goal: ${insertError.message}`,
+      error: 'Already saved amount must be ₹0 or greater.',
     };
+  }
+
+  const roundedInitialSaved = roundAmount(rawInitialSaved);
+  const { supabase, user } = auth;
+
+  const { data: createdGoal, error: insertError } = await supabase
+    .from('savings_goals')
+    .insert({
+      user_id: user.id,
+      name: trimmedName,
+      target_amount: roundAmount(input.targetAmount),
+      saved_amount: roundedInitialSaved,
+    })
+    .select('id')
+    .single();
+
+  if (insertError || !createdGoal) {
+    return {
+      ok: false,
+      error: `Could not create savings goal: ${insertError?.message ?? 'Unknown error'}`,
+    };
+  }
+
+  if (roundedInitialSaved > 0) {
+    const { error: contribError } = await supabase
+      .from('goal_contributions')
+      .insert({
+        user_id: user.id,
+        goal_id: createdGoal.id,
+        wallet_id: null,
+        amount: roundedInitialSaved,
+        note: 'Previous Savings (Opening Balance)',
+        occurred_on: getTodayDateString(),
+      });
+
+    if (contribError) {
+      await supabase
+        .from('savings_goals')
+        .delete()
+        .eq('id', createdGoal.id)
+        .eq('user_id', user.id);
+
+      return {
+        ok: false,
+        error: `Could not record opening balance contribution: ${contribError.message}`,
+      };
+    }
   }
 
   revalidatePath('/dashboard');
