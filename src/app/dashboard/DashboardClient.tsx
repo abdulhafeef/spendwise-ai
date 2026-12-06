@@ -357,8 +357,8 @@ function OverviewSection({
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -387,9 +387,9 @@ function OverviewSection({
 
       <section
         aria-label="Key metrics"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid min-w-0 max-w-full gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Total Available Balance
           </p>
@@ -406,7 +406,7 @@ function OverviewSection({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Money Received (This Month)
           </p>
@@ -419,7 +419,7 @@ function OverviewSection({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Recorded Expenses (This Month)
           </p>
@@ -432,7 +432,7 @@ function OverviewSection({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Saved in Goals
@@ -440,7 +440,7 @@ function OverviewSection({
             <button
               type="button"
               onClick={onOpenGoals}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
             >
               <span>Goals</span>
               <ArrowRight aria-hidden="true" className="h-3 w-3" />
@@ -456,9 +456,9 @@ function OverviewSection({
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h3 className="text-sm font-semibold text-slate-950">
               Wallets &amp; Accounts
             </h3>
@@ -603,7 +603,7 @@ function OverviewSection({
           </p>
         )}
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {wallets.map((wallet) => {
             const isEditing = editingWalletId === wallet.id;
             const isDeleting = deletingWalletId === wallet.id;
@@ -611,7 +611,7 @@ function OverviewSection({
             return (
               <div
                 key={wallet.id}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
@@ -729,9 +729,9 @@ function OverviewSection({
         </div>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between gap-2">
+      <section className="grid min-w-0 max-w-full gap-6 lg:grid-cols-2">
+        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-950">
               Saved Categories
             </h3>
@@ -739,7 +739,7 @@ function OverviewSection({
               <button
                 type="button"
                 onClick={() => setShowAddCategory(true)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
               >
                 <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Add Category</span>
@@ -766,14 +766,14 @@ function OverviewSection({
                 {incomeCategories.map((category) => (
                   <li
                     key={category.id}
-                    className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"
+                    className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"
                   >
                     <span
                       aria-hidden="true"
-                      className="h-2 w-2 rounded-full"
+                      className="h-2 w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: category.color }}
                     />
-                    {category.name}
+                    <span className="truncate">{category.name}</span>
                   </li>
                 ))}
               </ul>
@@ -787,14 +787,14 @@ function OverviewSection({
                 {expenseCategories.map((category) => (
                   <li
                     key={category.id}
-                    className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"
+                    className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"
                   >
                     <span
                       aria-hidden="true"
-                      className="h-2 w-2 rounded-full"
+                      className="h-2 w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: category.color }}
                     />
-                    {category.name}
+                    <span className="truncate">{category.name}</span>
                   </li>
                 ))}
               </ul>
@@ -802,8 +802,8 @@ function OverviewSection({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-950">
               Recent Activity
             </h3>
@@ -811,7 +811,7 @@ function OverviewSection({
               <button
                 type="button"
                 onClick={() => onNavigate('transactions')}
-                className="text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
+                className="shrink-0 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
               >
                 View all ({transactions.length})
               </button>
@@ -970,9 +970,9 @@ function TransactionsSection({
   }
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+    <div className="min-w-0 max-w-full space-y-5 overflow-x-hidden">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div
             role="group"
             aria-label="Filter by transaction type"
@@ -1004,7 +1004,7 @@ function TransactionsSection({
             })}
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center md:flex-1 md:justify-end">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center md:flex-1 md:justify-end">
             <select
               aria-label="Filter by category"
               value={categoryFilter}
@@ -1131,16 +1131,16 @@ function TransactionsSection({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-slate-950">
+                        <span className="max-w-full truncate text-sm font-semibold text-slate-950">
                           {isOtherWithNote
                             ? `Other — ${tx.note}`
                             : tx.category_name}
                         </span>
-                        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                        <span className="max-w-full truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
                           {PAYMENT_METHOD_LABELS[tx.payment_method]}
                         </span>
                         {tx.wallet_name && (
-                          <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                          <span className="max-w-full truncate rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
                             {tx.wallet_name}
                           </span>
                         )}
@@ -1152,7 +1152,7 @@ function TransactionsSection({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-2 sm:justify-end sm:border-t-0 sm:pt-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2 sm:justify-end sm:border-t-0 sm:pt-0">
                     <span
                       className={`font-mono text-sm font-bold sm:text-base ${
                         isIncome ? 'text-emerald-700' : 'text-red-700'
@@ -1653,18 +1653,18 @@ function BudgetsAndGoalsSection({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
       <div
         role="tablist"
         aria-label="Budgets and Savings Goals"
-        className="inline-flex w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto"
+        className="inline-flex w-full max-w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'limits'}
           onClick={() => onSubTabChange('limits')}
-          className={`flex-1 rounded-lg px-4 py-2 text-xs font-semibold transition-colors sm:flex-none sm:text-sm ${
+          className={`min-w-0 flex-1 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm ${
             activeSubTab === 'limits'
               ? 'bg-slate-900 text-white'
               : 'text-slate-700 hover:text-slate-950'
@@ -1677,7 +1677,7 @@ function BudgetsAndGoalsSection({
           role="tab"
           aria-selected={activeSubTab === 'goals'}
           onClick={() => onSubTabChange('goals')}
-          className={`flex-1 rounded-lg px-4 py-2 text-xs font-semibold transition-colors sm:flex-none sm:text-sm ${
+          className={`min-w-0 flex-1 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm ${
             activeSubTab === 'goals'
               ? 'bg-slate-900 text-white'
               : 'text-slate-700 hover:text-slate-950'
@@ -1688,10 +1688,10 @@ function BudgetsAndGoalsSection({
       </div>
 
       {activeSubTab === 'limits' ? (
-        <div className="space-y-5">
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="min-w-0 max-w-full space-y-5">
+          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-slate-950">
                   {personaLabel} Monthly Spending Limit
                 </h2>
@@ -1841,24 +1841,24 @@ function BudgetsAndGoalsSection({
                   return (
                     <div key={item.category_id} className="space-y-3 p-4 sm:p-5">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <span
                             aria-hidden="true"
                             className="h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: item.category_color }}
                           />
-                          <span className="truncate text-sm font-semibold text-slate-950">
+                          <span className="max-w-full truncate text-sm font-semibold text-slate-950">
                             {item.category_name}
                           </span>
                           <span
-                            className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${styles.badgeClass}`}
+                            className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${styles.badgeClass}`}
                           >
                             {effectivePercentage}%
                           </span>
                         </div>
 
                         {isBulkEditing ? (
-                          <div className="flex items-center justify-between gap-3 sm:justify-end">
+                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
                             <span className="font-mono text-xs text-slate-600">
                               {formatCurrency(
                                 item.spent_amount,
@@ -1866,7 +1866,7 @@ function BudgetsAndGoalsSection({
                               )}{' '}
                               spent
                             </span>
-                            <div className="relative w-36">
+                            <div className="relative w-32 shrink-0 sm:w-36">
                               <span
                                 aria-hidden="true"
                                 className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
@@ -1893,7 +1893,7 @@ function BudgetsAndGoalsSection({
                           </div>
                         ) : (
                           !isEditing && (
-                            <div className="flex items-center justify-between gap-3 sm:justify-end">
+                            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
                               <div className="font-mono text-sm text-slate-700">
                                 <span className="font-semibold text-slate-950">
                                   {formatCurrency(
@@ -2010,10 +2010,10 @@ function BudgetsAndGoalsSection({
           )}
         </div>
       ) : (
-        <div className="space-y-5">
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="min-w-0 max-w-full space-y-5">
+          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-slate-950">
                   Savings Goals
                 </h2>
@@ -2213,16 +2213,16 @@ function BudgetsAndGoalsSection({
                 return (
                   <section
                     key={goal.id}
-                    className="rounded-xl border border-slate-200 bg-white p-5"
+                    className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="truncate text-base font-semibold text-slate-950">
+                          <h3 className="max-w-full truncate text-base font-semibold text-slate-950">
                             {goal.name}
                           </h3>
                           <span
-                            className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                            className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                               isCompleted
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                 : 'border-indigo-200 bg-indigo-50 text-indigo-700'
@@ -2246,7 +2246,7 @@ function BudgetsAndGoalsSection({
                         </p>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
                         {!isContributing && (
                           <button
                             type="button"
@@ -2561,8 +2561,8 @@ function BudgetsAndGoalsSection({
 
                             return (
                               <li key={item.id} className="py-2 text-xs">
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="min-w-0">
+                                <div className="flex min-w-0 items-center justify-between gap-2">
+                                  <div className="min-w-0 flex-1">
                                     <p className="truncate font-medium text-slate-900">
                                       {item.wallet_id === null
                                         ? item.note || 'Previous Savings'
@@ -2781,54 +2781,56 @@ export function DashboardClient({
         onSectionChange={setActiveSection}
         onQuickAdd={() => setIsAddModalOpen(true)}
       >
-        {activeSection === 'overview' && (
-          <OverviewSection
-            profile={profile}
-            categories={categories}
-            budgets={budgets}
-            transactions={transactions}
-            wallets={wallets}
-            goals={goals}
-            onNavigate={setActiveSection}
-            onOpenGoals={openGoalsTab}
-            onQuickAdd={() => setIsAddModalOpen(true)}
-          />
-        )}
-        {activeSection === 'transactions' && (
-          <TransactionsSection
-            profile={profile}
-            categories={categories}
-            transactions={transactions}
-            onQuickAdd={() => setIsAddModalOpen(true)}
-          />
-        )}
-        {activeSection === 'budgets' && (
-          <BudgetsAndGoalsSection
-            profile={profile}
-            categories={categories}
-            budgets={budgets}
-            transactions={transactions}
-            wallets={wallets}
-            goals={goals}
-            contributions={contributions}
-            monthStart={monthStart}
-            todayDate={todayDate}
-            activeSubTab={budgetsSubTab}
-            onSubTabChange={setBudgetsSubTab}
-          />
-        )}
-        {activeSection === 'insights' && (
-          <InsightsPanel
-            profile={profile}
-            wallets={wallets}
-            transactions={transactions}
-            budgetProgress={budgetProgress}
-            goals={goals}
-            todayDate={todayDate}
-            onOpenGoals={openGoalsTab}
-            onQuickAdd={() => setIsAddModalOpen(true)}
-          />
-        )}
+        <div className="min-w-0 max-w-full">
+          {activeSection === 'overview' && (
+            <OverviewSection
+              profile={profile}
+              categories={categories}
+              budgets={budgets}
+              transactions={transactions}
+              wallets={wallets}
+              goals={goals}
+              onNavigate={setActiveSection}
+              onOpenGoals={openGoalsTab}
+              onQuickAdd={() => setIsAddModalOpen(true)}
+            />
+          )}
+          {activeSection === 'transactions' && (
+            <TransactionsSection
+              profile={profile}
+              categories={categories}
+              transactions={transactions}
+              onQuickAdd={() => setIsAddModalOpen(true)}
+            />
+          )}
+          {activeSection === 'budgets' && (
+            <BudgetsAndGoalsSection
+              profile={profile}
+              categories={categories}
+              budgets={budgets}
+              transactions={transactions}
+              wallets={wallets}
+              goals={goals}
+              contributions={contributions}
+              monthStart={monthStart}
+              todayDate={todayDate}
+              activeSubTab={budgetsSubTab}
+              onSubTabChange={setBudgetsSubTab}
+            />
+          )}
+          {activeSection === 'insights' && (
+            <InsightsPanel
+              profile={profile}
+              wallets={wallets}
+              transactions={transactions}
+              budgetProgress={budgetProgress}
+              goals={goals}
+              todayDate={todayDate}
+              onOpenGoals={openGoalsTab}
+              onQuickAdd={() => setIsAddModalOpen(true)}
+            />
+          )}
+        </div>
       </AppShell>
 
       {isAddModalOpen && (

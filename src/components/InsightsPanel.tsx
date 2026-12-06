@@ -133,9 +133,9 @@ function CurrencyChartTooltip({
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md dark:border-slate-700 dark:bg-slate-900">
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
       {label !== undefined && label !== '' && (
-        <p className="mb-1 font-semibold text-slate-900 dark:text-slate-100">
+        <p className="mb-1 font-semibold text-slate-950 dark:text-slate-100">
           {String(label)}
         </p>
       )}
@@ -149,15 +149,17 @@ function CurrencyChartTooltip({
               key={`${String(entry.name ?? idx)}-${idx}`}
               className="flex items-center justify-between gap-3"
             >
-              <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+              <span className="flex min-w-0 items-center gap-1.5 text-slate-700 dark:text-slate-300">
                 <span
                   aria-hidden="true"
-                  className="h-2 w-2 rounded-full"
+                  className="h-2 w-2 shrink-0 rounded-full"
                   style={{ backgroundColor: swatch }}
                 />
-                <span>{String(entry.name ?? '')}</span>
+                <span className="max-w-[160px] truncate">
+                  {String(entry.name ?? '')}
+                </span>
               </span>
-              <span className="font-mono font-semibold text-slate-950 dark:text-slate-50">
+              <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
                 {formatCurrency(numValue, currency)}
                 {typeof pct === 'number' ? ` (${pct}%)` : ''}
               </span>
@@ -665,15 +667,15 @@ export function InsightsPanel({
   }, [selectedGoal, monthlySaveRate, year, monthIndex]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
       {/* SpendWise AI Coach + Ask SpendWise AI */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 items-start gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-indigo-600">
               <Sparkles aria-hidden="true" className="h-4 w-4" />
             </span>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
                   SpendWise AI Coach
@@ -701,7 +703,7 @@ export function InsightsPanel({
             type="button"
             disabled={isRefreshingCoach}
             onClick={() => void handleRefreshInsights()}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            className="inline-flex shrink-0 self-start items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60 sm:self-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
           >
             <RefreshCw
               aria-hidden="true"
@@ -716,13 +718,13 @@ export function InsightsPanel({
         {coachSource === 'fallback' && coachReason && (
           <p
             role="status"
-            className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300"
+            className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs break-words text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300"
           >
             Fallback active: {coachReason}
           </p>
         )}
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
           {coachCards.map((card, index) => {
             const styles = getToneStyles(card.tone);
             const badgeText = card.badge?.trim() || styles.defaultBadge;
@@ -734,10 +736,10 @@ export function InsightsPanel({
             return (
               <div
                 key={`${card.title}-${index}`}
-                className={`rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40 ${spanClass}`}
+                className={`min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40 ${spanClass}`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                  <h3 className="min-w-0 break-words text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
                     {card.title}
                   </h3>
                   <span
@@ -752,12 +754,12 @@ export function InsightsPanel({
                 </div>
 
                 {card.metric?.trim() && (
-                  <p className="mt-2 font-mono text-lg font-bold tracking-tight tabular-nums text-slate-950 dark:text-slate-50">
+                  <p className="mt-2 break-words font-mono text-lg font-bold tracking-tight tabular-nums text-slate-950 dark:text-slate-50">
                     {card.metric.trim()}
                   </p>
                 )}
 
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-1.5 break-words text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                   {card.message}
                 </p>
               </div>
@@ -766,13 +768,13 @@ export function InsightsPanel({
         </div>
 
         {/* Quick "Can I Spend This?" Check */}
-        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
+        <div className="mt-5 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <Calculator
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400"
+                  className="h-3.5 w-3.5 shrink-0 text-slate-600 dark:text-slate-400"
                 />
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
                   Can I Spend This?
@@ -785,9 +787,9 @@ export function InsightsPanel({
 
             <form
               onSubmit={handleQuickSpendCheck}
-              className="flex w-full items-center gap-2 sm:w-auto"
+              className="flex w-full min-w-0 items-center gap-2 sm:w-auto"
             >
-              <div className="relative flex-1 sm:w-32">
+              <div className="relative min-w-0 flex-1 sm:w-32">
                 <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {profile.currency === 'INR' ? '₹' : profile.currency}
                 </span>
@@ -805,7 +807,7 @@ export function InsightsPanel({
                   }}
                   placeholder="250"
                   aria-label="Planned spend amount to check"
-                  className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-7 font-mono text-sm font-semibold tabular-nums text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-7 font-mono text-sm font-semibold tabular-nums text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
               <button
@@ -827,9 +829,9 @@ export function InsightsPanel({
           )}
 
           {spendCheckImpact && (
-            <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700/80">
+            <div className="mt-3 min-w-0 border-t border-slate-200 pt-3 dark:border-slate-700/80">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                     After{' '}
                     <span className="font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
@@ -838,7 +840,7 @@ export function InsightsPanel({
                     today:
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${spendCheckImpact.status.pill}`}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${spendCheckImpact.status.pill}`}
                   >
                     <span
                       aria-hidden="true"
@@ -852,15 +854,15 @@ export function InsightsPanel({
                   type="button"
                   disabled={isAsking}
                   onClick={handleAskAboutQuickSpend}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 transition-colors hover:text-indigo-900 disabled:opacity-50 dark:text-indigo-400 dark:hover:text-indigo-300"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 transition-colors hover:text-indigo-900 disabled:opacity-50 dark:text-indigo-400 dark:hover:text-indigo-300"
                 >
                   <span>Ask AI Coach</span>
                   <ArrowRight aria-hidden="true" className="h-3 w-3" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
+              <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     Remaining Balance
                   </p>
@@ -884,7 +886,7 @@ export function InsightsPanel({
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     Daily Budget Left
                   </p>
@@ -902,7 +904,7 @@ export function InsightsPanel({
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     Days Left at Pace
                   </p>
@@ -922,12 +924,12 @@ export function InsightsPanel({
           )}
         </div>
 
-        <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+        <div className="mt-5 min-w-0 border-t border-slate-200 pt-4 dark:border-slate-800">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
             Ask SpendWise AI
           </p>
 
-          <div className="mt-2.5 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex min-w-0 flex-wrap gap-2">
             {QUICK_QUESTIONS.map((chip) => (
               <button
                 key={chip}
@@ -937,7 +939,7 @@ export function InsightsPanel({
                   setQuestionInput(chip);
                   void submitQuestion(chip);
                 }}
-                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="max-w-full rounded-full border border-slate-300 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium break-words text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 {chip}
               </button>
@@ -946,7 +948,7 @@ export function InsightsPanel({
 
           <form
             onSubmit={handleAskFormSubmit}
-            className="mt-3 flex flex-col gap-2 sm:flex-row"
+            className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row"
           >
             <input
               type="text"
@@ -956,7 +958,7 @@ export function InsightsPanel({
               onChange={(event) => setQuestionInput(event.target.value)}
               placeholder="Ask anything about your balances, spending, or goals..."
               aria-label="Ask SpendWise AI a financial question"
-              className="block w-full flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="block w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
             <button
               type="submit"
@@ -978,7 +980,7 @@ export function InsightsPanel({
           )}
 
           {answerText && (
-            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+            <div className="mt-3 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                   Coach Answer
@@ -997,11 +999,11 @@ export function InsightsPanel({
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+              <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-800 dark:text-slate-200">
                 {answerText}
               </p>
               {answerSource === 'fallback' && answerReason && (
-                <p className="mt-2 text-[11px] text-amber-800 dark:text-amber-300">
+                <p className="mt-2 break-words text-[11px] text-amber-800 dark:text-amber-300">
                   Fallback note: {answerReason}
                 </p>
               )}
@@ -1011,9 +1013,9 @@ export function InsightsPanel({
       </section>
 
       {/* Hero Card: How Long Your Money Will Last */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
               How Long Your Money Will Last
             </h2>
@@ -1024,13 +1026,13 @@ export function InsightsPanel({
               {currentDayOfMonth} of {daysInMonth}).
             </p>
           </div>
-          <span className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span className="inline-flex w-fit max-w-full shrink-0 items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
             Balance: {formatCurrency(totalAvailableBalance, profile.currency)}
           </span>
         </div>
 
         {avgDailySpend <= 0 ? (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <div className="mt-4 min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
             <p className="text-sm font-medium text-emerald-950 dark:text-emerald-100">
               No expenses recorded yet this month — your full{' '}
               <span className="font-mono font-bold">
@@ -1048,9 +1050,9 @@ export function InsightsPanel({
             </div>
           </div>
         ) : (
-          <div className="mt-4 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+          <div className="mt-4 min-w-0 space-y-4">
+            <div className="grid min-w-0 gap-3 sm:grid-cols-3 sm:gap-4">
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
                   Days Left at This Pace
                 </p>
@@ -1062,7 +1064,7 @@ export function InsightsPanel({
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
                   Daily Average Spent
                 </p>
@@ -1075,7 +1077,7 @@ export function InsightsPanel({
                 </p>
               </div>
 
-              <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+              <div className="min-w-0 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/30">
                 <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-indigo-300">
                   Daily Budget to Last Month
                 </p>
@@ -1089,7 +1091,7 @@ export function InsightsPanel({
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-slate-700 dark:text-slate-300">
                   Days covered vs. {daysInMonth}-day month
                 </span>
@@ -1116,9 +1118,9 @@ export function InsightsPanel({
       </section>
 
       {/* Interactive Goal Finish-Line Predictor */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
               Goal Finish-Line Predictor
             </h2>
@@ -1132,7 +1134,7 @@ export function InsightsPanel({
               aria-label="Select savings goal to predict"
               value={selectedGoal.id}
               onChange={(event) => setSelectedGoalId(event.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full max-w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none sm:w-auto sm:max-w-[240px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               {goals.map((goal) => (
                 <option key={goal.id} value={goal.id}>
@@ -1145,7 +1147,7 @@ export function InsightsPanel({
 
         {!selectedGoal || !goalPrediction ? (
           <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-slate-800/40">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <PiggyBank
                 aria-hidden="true"
                 className="h-6 w-6 shrink-0 text-slate-400"
@@ -1166,12 +1168,12 @@ export function InsightsPanel({
           </div>
         ) : goalPrediction.isReached ? (
           <div className="mt-4 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900/60 dark:bg-emerald-950/30">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="max-w-full truncate text-sm font-semibold text-slate-950 dark:text-slate-50">
                   {selectedGoal.name}
                 </span>
-                <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
+                <span className="shrink-0 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
                   Goal Reached!
                 </span>
               </div>
@@ -1183,16 +1185,16 @@ export function InsightsPanel({
             <button
               type="button"
               onClick={onOpenGoals}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+              className="inline-flex shrink-0 self-start items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:self-auto dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
             >
               <span>Manage Goals</span>
               <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           </div>
         ) : (
-          <div className="mt-4 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60">
+          <div className="mt-4 min-w-0 space-y-4">
+            <div className="grid min-w-0 gap-3 sm:grid-cols-3">
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
                   Saved So Far
                 </p>
@@ -1205,7 +1207,7 @@ export function InsightsPanel({
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60">
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
                   Remaining
                 </p>
@@ -1217,7 +1219,7 @@ export function InsightsPanel({
                 </p>
               </div>
 
-              <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+              <div className="min-w-0 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/30">
                 <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-indigo-300">
                   Estimated Finish
                 </p>
@@ -1232,7 +1234,7 @@ export function InsightsPanel({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+            <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="goal-monthly-slider"
@@ -1267,10 +1269,10 @@ export function InsightsPanel({
       </section>
 
       {/* Charts Row: Where Your Money Went + Inflow vs. Outflow Rhythm */}
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between gap-2">
-            <div>
+      <section className="grid min-w-0 max-w-full gap-6 lg:grid-cols-2">
+        <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
                 Where Your Money Went
               </h2>
@@ -1280,7 +1282,7 @@ export function InsightsPanel({
               </p>
             </div>
             {analytics.monthlyExpenses > 0 && (
-              <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                 {formatCurrency(analytics.monthlyExpenses, profile.currency)}
               </span>
             )}
@@ -1302,7 +1304,7 @@ export function InsightsPanel({
             </div>
           ) : (
             <>
-              <div className="mt-4 h-64 w-full min-w-0">
+              <div className="mt-4 h-64 w-full min-w-0 max-w-full overflow-hidden">
                 <ResponsiveContainer
                   width="100%"
                   height="100%"
@@ -1316,12 +1318,17 @@ export function InsightsPanel({
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={56}
-                      outerRadius={88}
+                      innerRadius={52}
+                      outerRadius={82}
                       paddingAngle={2}
                       stroke="none"
                     />
                     <Tooltip
+                      wrapperStyle={{
+                        zIndex: 20,
+                        outline: 'none',
+                        maxWidth: 'calc(100vw - 2rem)',
+                      }}
                       content={
                         <CurrencyChartTooltip currency={profile.currency} />
                       }
@@ -1334,7 +1341,7 @@ export function InsightsPanel({
                 {analytics.sortedCategories.map((cat) => (
                   <li
                     key={cat.name}
-                    className="flex items-center justify-between gap-2 text-xs"
+                    className="flex min-w-0 items-center justify-between gap-2 text-xs"
                   >
                     <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
                       <span
@@ -1344,7 +1351,7 @@ export function InsightsPanel({
                       />
                       <span className="truncate">{cat.name}</span>
                     </span>
-                    <span className="shrink-0 font-mono font-semibold text-slate-950 dark:text-slate-50">
+                    <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
                       {formatCurrency(cat.value, profile.currency)} (
                       {cat.percentage}%)
                     </span>
@@ -1355,8 +1362,8 @@ export function InsightsPanel({
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div>
+        <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
               Money In vs. Money Out
             </h2>
@@ -1381,7 +1388,7 @@ export function InsightsPanel({
               </button>
             </div>
           ) : (
-            <div className="mt-4 h-64 w-full min-w-0">
+            <div className="mt-4 h-64 w-full min-w-0 max-w-full overflow-hidden">
               <ResponsiveContainer
                 width="100%"
                 height="100%"
@@ -1390,7 +1397,7 @@ export function InsightsPanel({
               >
                 <BarChart
                   data={analytics.dailyRhythm}
-                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
@@ -1400,22 +1407,29 @@ export function InsightsPanel({
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tick={{ fontSize: 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
+                    width={46}
                     tickFormatter={formatAxisRupees}
-                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tick={{ fontSize: 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
+                    cursor={{ fill: 'rgba(148, 163, 184, 0.14)' }}
+                    wrapperStyle={{
+                      zIndex: 20,
+                      outline: 'none',
+                      maxWidth: 'calc(100vw - 2rem)',
+                    }}
                     content={
                       <CurrencyChartTooltip currency={profile.currency} />
                     }
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', color: '#475569' }} />
                   <Bar
                     dataKey="income"
                     name="Money Received"
@@ -1436,8 +1450,8 @@ export function InsightsPanel({
       </section>
 
       {/* Existing Metrics: Payment Method Mix & Spending Limit Alerts */}
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <section className="grid min-w-0 max-w-full gap-6 lg:grid-cols-2">
+        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
             Payment Method Mix
           </h2>
@@ -1454,17 +1468,17 @@ export function InsightsPanel({
               {analytics.methodMix.map(([method, stats]) => (
                 <li
                   key={method}
-                  className="flex items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
+                  className="flex min-w-0 items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
                 >
-                  <div>
-                    <p className="font-medium text-slate-900 dark:text-slate-100">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-slate-900 dark:text-slate-100">
                       {PAYMENT_METHOD_LABELS[method]}
                     </p>
                     <p className="text-xs text-slate-600 dark:text-slate-400">
                       {stats.count} {stats.count === 1 ? 'entry' : 'entries'}
                     </p>
                   </div>
-                  <span className="font-mono font-semibold text-slate-950 dark:text-slate-50">
+                  <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
                     {formatCurrency(stats.total, profile.currency)}
                   </span>
                 </li>
@@ -1473,7 +1487,7 @@ export function InsightsPanel({
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
             Spending Limit Alerts
           </h2>
@@ -1492,14 +1506,16 @@ export function InsightsPanel({
                 return (
                   <li
                     key={alert.category_id}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                    className={`flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border px-3 py-2 text-xs font-semibold ${
                       isOver
                         ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200'
                         : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200'
                     }`}
                   >
-                    <span className="truncate">{alert.category_name}</span>
-                    <span className="shrink-0 font-mono">
+                    <span className="min-w-0 truncate">
+                      {alert.category_name}
+                    </span>
+                    <span className="shrink-0 font-mono tabular-nums">
                       {alert.percentage}% (
                       {formatCurrency(alert.spent_amount, profile.currency)} /{' '}
                       {formatCurrency(alert.limit_amount, profile.currency)})

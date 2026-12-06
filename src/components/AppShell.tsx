@@ -92,7 +92,7 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 md:grid md:grid-cols-[240px_1fr] lg:grid-cols-[260px_1fr]">
+    <div className="min-h-screen w-full max-w-full min-w-0 overflow-x-hidden bg-slate-50 text-slate-900 md:grid md:grid-cols-[240px_1fr] lg:grid-cols-[260px_1fr]">
       <aside className="hidden border-r border-slate-200 bg-white md:flex md:flex-col md:justify-between">
         <div>
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-5">
@@ -158,9 +158,9 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 max-w-full flex-col">
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 md:py-4 lg:px-8">
+          <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center justify-between gap-2 px-3.5 py-3.5 sm:gap-3 sm:px-6 md:py-4 lg:px-8">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="truncate text-base font-bold tracking-tight text-slate-950 md:hidden">
                 SpendWise AI
@@ -170,7 +170,7 @@ export function AppShell({
               </h1>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-3">
               <button
                 type="button"
                 onClick={onQuickAdd}
@@ -186,7 +186,7 @@ export function AppShell({
                 </span>
               )}
 
-              <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800 sm:px-2.5">
+              <span className="max-w-[9.5rem] truncate rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800 sm:max-w-none sm:px-2.5">
                 {personaLabel}
               </span>
 
@@ -195,7 +195,7 @@ export function AppShell({
                 disabled={isSigningOut}
                 onClick={handleSignOut}
                 aria-label="Sign Out"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3 sm:text-sm"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3 sm:text-sm"
               >
                 <LogOut aria-hidden="true" className="h-3.5 w-3.5 sm:hidden" />
                 <span>{isSigningOut ? 'Signing out...' : 'Sign Out'}</span>
@@ -204,7 +204,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-24 sm:px-6 md:pt-6 md:pb-8 lg:px-8">
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 overflow-x-hidden px-4 pt-5 pb-28 sm:px-6 md:pt-6 md:pb-8 lg:px-8">
           <div className="mb-4 flex items-center justify-between md:hidden">
             <h1 className="text-lg font-semibold tracking-tight text-slate-950">
               {currentNav.label}
@@ -225,7 +225,7 @@ export function AppShell({
 
       <nav
         aria-label="Mobile bottom navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-sm md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 max-w-full overflow-x-hidden border-t border-slate-200 bg-white/95 backdrop-blur-sm md:hidden"
       >
         <div className="grid grid-cols-4">
           {NAV_ITEMS.map((item) => {
