@@ -125,6 +125,20 @@ export async function completeOnboarding(
     return { error: `Failed to seed budgets: ${budgetsError.message}` };
   }
 
+  const { error: walletError } = await supabase.from('wallets').upsert(
+    {
+      user_id: user.id,
+      name: 'Cash in Hand',
+      type: 'cash',
+      balance: 0,
+    },
+    { onConflict: 'user_id,name', ignoreDuplicates: true },
+  );
+
+  if (walletError) {
+    return { error: `Failed to seed default wallet: ${walletError.message}` };
+  }
+
   revalidatePath('/dashboard');
   revalidatePath('/onboarding');
   redirect('/dashboard');

@@ -10,13 +10,18 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import {
   PAYMENT_METHODS,
+  WALLET_TYPES,
   type BudgetWithCategory,
   type CategoryRecord,
+  type GoalContributionRecord,
   type PaymentMethod,
+  type SavingsGoalRecord,
   type TransactionRecord,
   type TransactionType,
   type UserPersona,
   type UserProfile,
+  type WalletRecord,
+  type WalletType,
 } from '@/types/finance';
 
 function parsePersona(value: unknown): UserPersona {
@@ -32,6 +37,13 @@ function parsePaymentMethod(value: unknown): PaymentMethod {
     PAYMENT_METHODS.includes(value as PaymentMethod)
     ? (value as PaymentMethod)
     : 'upi';
+}
+
+function parseWalletType(value: unknown): WalletType {
+  return typeof value === 'string' &&
+    WALLET_TYPES.includes(value as WalletType)
+    ? (value as WalletType)
+    : 'other';
 }
 
 async function DashboardLoader() {
@@ -77,6 +89,9 @@ async function DashboardLoader() {
     { data: categoryRows, error: categoriesError },
     { data: budgetRows, error: budgetsError },
     { data: transactionRows, error: transactionsError },
+    { data: walletRows, error: walletsError },
+    { data: goalRows, error: goalsError },
+    { data: contributionRows, error: contributionsError },
   ] = await Promise.all([
     supabase
       .from('categories')
@@ -92,29 +107,133 @@ async function DashboardLoader() {
     supabase
       .from('transactions')
       .select(
-        'id, category_id, kind, amount, payment_method, note, occurred_on, created_at',
+        'id, category_id, wallet_id, kind, amount, payment_method, note, occurred_on, created_at',
       )
       .eq('user_id', user.id)
       .gte('occurred_on', monthStart)
       .lt('occurred_on', nextMonthStart)
       .order('occurred_on', { ascending: false })
       .order('created_at', { ascending: false }),
+    supabase
+      .from('wallets')
+      .select('id, name, type, balance, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('savings_goals')
+      .select('id, name, target_amount, saved_amount, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('goal_contributions')
+      .select(
+        'id, goal_id, wallet_id, amount, note, occurred_on, created_at',
+      )
+      .eq('user_id', user.id)
+      .order('occurred_on', { ascending: false })
+      .order('created_at', { ascending: false }),
   ]);
 
-  if (categoriesError || budgetsError || transactionsError) {
+  const queryError =
+    categoriesError ??
+    budgetsError ??
+    transactionsError ??
+    walletsError ??
+    goalsError ??
+    contributionsError;
+
+  if (queryError) {
+    const isMigrationMissing =
+      queryError.code === '42P01' ||
+      queryError.code === '42703' ||
+      queryError.message.toLowerCase().includes('does not exist') ||
+      queryError.message.toLowerCase().includes('schema cache');
+
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
         <div
           role="alert"
-          className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-sm text-red-800"
+          className="max-w-lg space-y-2 rounded-xl border border-red-200 bg-white p-6 text-sm text-red-800"
         >
-          Unable to load dashboard data:{' '}
-          {categoriesError?.message ??
-            budgetsError?.message ??
-            transactionsError?.message}
+          <p className="font-semibold">Unable to load dashboard data</p>
+          <p>{queryError.message}</p>
+          {isMigrationMissing && (
+            <p className="text-xs text-slate-600">
+              Make sure you have executed{' '}
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-900">
+                supabase/migrations/002_wallets_and_goals.sql
+              </code>{' '}
+              in your Supabase SQL Editor.
+            </p>
+          )}
         </div>
       </div>
     );
+  }
+
+  // Ensure a default "Cash in Hand" wallet exists for existing users
+  let resolvedWalletRows = walletRows ?? [];
+  if (resolvedWalletRows.length === 0) {
+    const { error: seedWalletError } = await supabase.from('wallets').upsert(
+      {
+        user_id: user.id,
+        name: 'Cash in Hand',
+        type: 'cash',
+        balance: 0,
+      },
+      { onConflict: 'user_id,name', ignoreDuplicates: true },
+    );
+
+    if (!seedWalletError) {
+      const { data: reloadedWallets } = await supabase
+        .from('wallets')
+        .select('id, name, type, balance, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: true });
+      resolvedWalletRows = reloadedWallets ?? [];
+    }
+  }
+
+  // Ensure "Other" exists for both Income and Expense categories
+  let resolvedCategoryRows = categoryRows ?? [];
+  const missingOtherKinds: TransactionType[] = [];
+  if (
+    !resolvedCategoryRows.some(
+      (row) => row.kind === 'income' && row.name === 'Other',
+    )
+  ) {
+    missingOtherKinds.push('income');
+  }
+  if (
+    !resolvedCategoryRows.some(
+      (row) => row.kind === 'expense' && row.name === 'Other',
+    )
+  ) {
+    missingOtherKinds.push('expense');
+  }
+
+  if (missingOtherKinds.length > 0) {
+    const { error: seedOtherError } = await supabase
+      .from('categories')
+      .upsert(
+        missingOtherKinds.map((kind) => ({
+          user_id: user.id,
+          name: 'Other',
+          kind,
+          color: '#64748b',
+        })),
+        { onConflict: 'user_id,name,kind', ignoreDuplicates: true },
+      );
+
+    if (!seedOtherError) {
+      const { data: reloadedCategories } = await supabase
+        .from('categories')
+        .select('id, name, kind, color')
+        .eq('user_id', user.id)
+        .order('kind', { ascending: true })
+        .order('name', { ascending: true });
+      resolvedCategoryRows = reloadedCategories ?? resolvedCategoryRows;
+    }
   }
 
   const profile: UserProfile = {
@@ -124,7 +243,7 @@ async function DashboardLoader() {
     monthly_income: Number(profileRow.monthly_income ?? 0),
   };
 
-  const categories: CategoryRecord[] = (categoryRows ?? []).map((row) => ({
+  const categories: CategoryRecord[] = resolvedCategoryRows.map((row) => ({
     id: row.id,
     name: row.name,
     kind: parseTransactionType(row.kind),
@@ -134,6 +253,16 @@ async function DashboardLoader() {
   const categoriesById = new Map(
     categories.map((category) => [category.id, category]),
   );
+
+  const wallets: WalletRecord[] = resolvedWalletRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    type: parseWalletType(row.type),
+    balance: Number(row.balance ?? 0),
+    created_at: row.created_at,
+  }));
+
+  const walletsById = new Map(wallets.map((wallet) => [wallet.id, wallet]));
 
   const budgets: BudgetWithCategory[] = (budgetRows ?? [])
     .map((row) => {
@@ -152,11 +281,14 @@ async function DashboardLoader() {
   const transactions: TransactionRecord[] = (transactionRows ?? []).map(
     (row) => {
       const category = categoriesById.get(row.category_id);
+      const wallet = row.wallet_id ? walletsById.get(row.wallet_id) : null;
       return {
         id: row.id,
         category_id: row.category_id,
         category_name: category?.name ?? 'Uncategorized',
         category_color: category?.color ?? '#475569',
+        wallet_id: row.wallet_id ?? null,
+        wallet_name: wallet?.name ?? null,
         kind: parseTransactionType(row.kind),
         amount: Number(row.amount ?? 0),
         payment_method: parsePaymentMethod(row.payment_method),
@@ -167,12 +299,39 @@ async function DashboardLoader() {
     },
   );
 
+  const goals: SavingsGoalRecord[] = (goalRows ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    target_amount: Number(row.target_amount ?? 0),
+    saved_amount: Number(row.saved_amount ?? 0),
+    created_at: row.created_at,
+  }));
+
+  const contributions: GoalContributionRecord[] = (contributionRows ?? []).map(
+    (row) => {
+      const wallet = row.wallet_id ? walletsById.get(row.wallet_id) : null;
+      return {
+        id: row.id,
+        goal_id: row.goal_id,
+        wallet_id: row.wallet_id ?? null,
+        wallet_name: wallet?.name ?? null,
+        amount: Number(row.amount ?? 0),
+        note: row.note ?? null,
+        occurred_on: row.occurred_on,
+        created_at: row.created_at,
+      };
+    },
+  );
+
   return (
     <DashboardClient
       profile={profile}
       categories={categories}
       budgets={budgets}
       transactions={transactions}
+      wallets={wallets}
+      goals={goals}
+      contributions={contributions}
       monthStart={monthStart}
       todayDate={todayDate}
       userEmail={user.email ?? ''}

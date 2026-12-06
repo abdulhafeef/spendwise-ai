@@ -9,6 +9,8 @@ export type PaymentMethod =
   | 'credit_card'
   | 'bank_transfer';
 
+export type WalletType = 'cash' | 'bank' | 'upi' | 'other';
+
 export const PAYMENT_METHODS: PaymentMethod[] = [
   'upi',
   'cash',
@@ -23,6 +25,15 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   debit_card: 'Debit Card',
   credit_card: 'Credit Card',
   bank_transfer: 'Bank Transfer',
+};
+
+export const WALLET_TYPES: WalletType[] = ['cash', 'bank', 'upi', 'other'];
+
+export const WALLET_TYPE_LABELS: Record<WalletType, string> = {
+  cash: 'Cash',
+  bank: 'Bank',
+  upi: 'UPI',
+  other: 'Other',
 };
 
 export interface CategoryPreset {
@@ -70,14 +81,43 @@ export interface BudgetWithCategory {
   limit_amount: number;
 }
 
+export interface WalletRecord {
+  id: string;
+  name: string;
+  type: WalletType;
+  balance: number;
+  created_at: string;
+}
+
 export interface TransactionRecord {
   id: string;
   category_id: string;
   category_name: string;
   category_color: string;
+  wallet_id: string | null;
+  wallet_name: string | null;
   kind: TransactionType;
   amount: number;
   payment_method: PaymentMethod;
+  note: string | null;
+  occurred_on: string;
+  created_at: string;
+}
+
+export interface SavingsGoalRecord {
+  id: string;
+  name: string;
+  target_amount: number;
+  saved_amount: number;
+  created_at: string;
+}
+
+export interface GoalContributionRecord {
+  id: string;
+  goal_id: string;
+  wallet_id: string | null;
+  wallet_name: string | null;
+  amount: number;
   note: string | null;
   occurred_on: string;
   created_at: string;

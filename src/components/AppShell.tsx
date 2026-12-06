@@ -32,7 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 interface AppShellProps {
   persona: UserPersona;
-  monthlyIncome: number;
+  totalWalletBalance: number;
   currency: string;
   totalBudgetLimit: number;
   userEmail: string;
@@ -63,7 +63,7 @@ function NavIcon({
 
 export function AppShell({
   persona,
-  monthlyIncome,
+  totalWalletBalance,
   currency,
   totalBudgetLimit,
   userEmail,
@@ -135,7 +135,7 @@ export function AppShell({
         <div className="m-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Saved Profile
+              Account Summary
             </span>
             <span className="rounded bg-slate-900 px-2 py-0.5 text-xs font-semibold text-white">
               {personaLabel}
@@ -143,13 +143,13 @@ export function AppShell({
           </div>
           <dl className="mt-3 space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-slate-600">Monthly Income</dt>
+              <dt className="text-slate-600">Available Balance</dt>
               <dd className="font-mono font-semibold text-slate-950">
-                {formatCurrency(monthlyIncome, currency)}
+                {formatCurrency(totalWalletBalance, currency)}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-slate-600">Expense Budgets</dt>
+              <dt className="text-slate-600">Spending Limit</dt>
               <dd className="font-mono font-semibold text-slate-950">
                 {formatCurrency(totalBudgetLimit, currency)}
               </dd>

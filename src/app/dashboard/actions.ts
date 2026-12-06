@@ -5,8 +5,11 @@ import { getCurrentMonthStart } from '@/lib/format';
 import { createClient } from '@/lib/supabase/server';
 import {
   PAYMENT_METHODS,
+  WALLET_TYPES,
+  type CategoryRecord,
   type PaymentMethod,
   type TransactionType,
+  type WalletType,
 } from '@/types/finance';
 
 export interface ActionResult {
@@ -14,10 +17,15 @@ export interface ActionResult {
   error?: string;
 }
 
+export interface CreateCategoryResult extends ActionResult {
+  category?: CategoryRecord;
+}
+
 export interface AddTransactionInput {
   kind: TransactionType;
   amount: number;
   categoryId: string;
+  walletId: string;
   paymentMethod: PaymentMethod;
   occurredOn: string;
   note?: string;
@@ -26,6 +34,45 @@ export interface AddTransactionInput {
 export interface UpdateBudgetLimitInput {
   categoryId: string;
   limitAmount: number;
+}
+
+export interface BulkBudgetEntry {
+  categoryId: string;
+  limitAmount: number;
+}
+
+export interface CreateWalletInput {
+  name: string;
+  type: WalletType;
+  balance: number;
+}
+
+export interface UpdateWalletBalanceInput {
+  walletId: string;
+  balance: number;
+}
+
+export interface CreateCategoryInput {
+  name: string;
+  kind: TransactionType;
+  color?: string;
+}
+
+export interface CreateSavingsGoalInput {
+  name: string;
+  targetAmount: number;
+}
+
+export interface AddGoalContributionInput {
+  goalId: string;
+  walletId: string;
+  amount: number;
+  occurredOn: string;
+  note?: string;
+}
+
+function roundAmount(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 function isValidIsoDate(value: string): boolean {
@@ -44,6 +91,10 @@ function isValidIsoDate(value: string): boolean {
     date.getUTCMonth() === month - 1 &&
     date.getUTCDate() === day
   );
+}
+
+function isValidHexColor(value: string | undefined): value is string {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
 async function getAuthenticatedUser() {
@@ -69,7 +120,8 @@ export async function addTransaction(
   }
 
   const { supabase, user } = auth;
-  const { kind, amount, categoryId, paymentMethod, occurredOn, note } = input;
+  const { kind, amount, categoryId, walletId, paymentMethod, occurredOn, note } =
+    input;
 
   if (kind !== 'income' && kind !== 'expense') {
     return { ok: false, error: 'Invalid transaction type.' };
@@ -84,6 +136,11 @@ export async function addTransaction(
     return { ok: false, error: 'Please select a category.' };
   }
 
+  const trimmedWalletId = walletId.trim();
+  if (!trimmedWalletId) {
+    return { ok: false, error: 'Please select a wallet.' };
+  }
+
   if (!PAYMENT_METHODS.includes(paymentMethod)) {
     return { ok: false, error: 'Please select a valid payment method.' };
   }
@@ -93,12 +150,23 @@ export async function addTransaction(
     return { ok: false, error: 'Please enter a valid transaction date.' };
   }
 
-  const { data: category, error: categoryError } = await supabase
-    .from('categories')
-    .select('id, kind')
-    .eq('id', trimmedCategoryId)
-    .eq('user_id', user.id)
-    .maybeSingle();
+  const [
+    { data: category, error: categoryError },
+    { data: wallet, error: walletError },
+  ] = await Promise.all([
+    supabase
+      .from('categories')
+      .select('id, kind')
+      .eq('id', trimmedCategoryId)
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('wallets')
+      .select('id, balance')
+      .eq('id', trimmedWalletId)
+      .eq('user_id', user.id)
+      .maybeSingle(),
+  ]);
 
   if (categoryError) {
     return {
@@ -114,23 +182,61 @@ export async function addTransaction(
     };
   }
 
-  const trimmedNote = note?.trim() ?? '';
-  const roundedAmount = Math.round(amount * 100) / 100;
-
-  const { error: insertError } = await supabase.from('transactions').insert({
-    user_id: user.id,
-    category_id: category.id,
-    kind,
-    amount: roundedAmount,
-    payment_method: paymentMethod,
-    note: trimmedNote.length > 0 ? trimmedNote : null,
-    occurred_on: trimmedDate,
-  });
-
-  if (insertError) {
+  if (walletError) {
     return {
       ok: false,
-      error: `Could not add transaction: ${insertError.message}`,
+      error: `Unable to verify wallet: ${walletError.message}`,
+    };
+  }
+
+  if (!wallet) {
+    return { ok: false, error: 'Selected wallet could not be found.' };
+  }
+
+  const trimmedNote = note?.trim() ?? '';
+  const roundedAmount = roundAmount(amount);
+
+  const { data: insertedTx, error: insertError } = await supabase
+    .from('transactions')
+    .insert({
+      user_id: user.id,
+      category_id: category.id,
+      wallet_id: wallet.id,
+      kind,
+      amount: roundedAmount,
+      payment_method: paymentMethod,
+      note: trimmedNote.length > 0 ? trimmedNote : null,
+      occurred_on: trimmedDate,
+    })
+    .select('id')
+    .single();
+
+  if (insertError || !insertedTx) {
+    return {
+      ok: false,
+      error: `Could not add transaction: ${insertError?.message ?? 'Unknown error'}`,
+    };
+  }
+
+  const delta = kind === 'income' ? roundedAmount : -roundedAmount;
+  const nextBalance = roundAmount(Number(wallet.balance ?? 0) + delta);
+
+  const { error: balanceUpdateError } = await supabase
+    .from('wallets')
+    .update({ balance: nextBalance })
+    .eq('id', wallet.id)
+    .eq('user_id', user.id);
+
+  if (balanceUpdateError) {
+    await supabase
+      .from('transactions')
+      .delete()
+      .eq('id', insertedTx.id)
+      .eq('user_id', user.id);
+
+    return {
+      ok: false,
+      error: `Could not update wallet balance: ${balanceUpdateError.message}`,
     };
   }
 
@@ -152,6 +258,24 @@ export async function deleteTransaction(
   }
 
   const { supabase, user } = auth;
+  const { data: existingTx, error: fetchError } = await supabase
+    .from('transactions')
+    .select('id, kind, amount, wallet_id')
+    .eq('id', trimmedId)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (fetchError) {
+    return {
+      ok: false,
+      error: `Could not locate transaction: ${fetchError.message}`,
+    };
+  }
+
+  if (!existingTx) {
+    return { ok: false, error: 'Transaction not found.' };
+  }
+
   const { error: deleteError } = await supabase
     .from('transactions')
     .delete()
@@ -163,6 +287,37 @@ export async function deleteTransaction(
       ok: false,
       error: `Could not delete transaction: ${deleteError.message}`,
     };
+  }
+
+  if (existingTx.wallet_id) {
+    const { data: wallet } = await supabase
+      .from('wallets')
+      .select('id, balance')
+      .eq('id', existingTx.wallet_id)
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (wallet) {
+      const txAmount = Number(existingTx.amount ?? 0);
+      const reverseDelta =
+        existingTx.kind === 'income' ? -txAmount : txAmount;
+      const nextBalance = roundAmount(
+        Number(wallet.balance ?? 0) + reverseDelta,
+      );
+
+      const { error: walletError } = await supabase
+        .from('wallets')
+        .update({ balance: nextBalance })
+        .eq('id', wallet.id)
+        .eq('user_id', user.id);
+
+      if (walletError) {
+        return {
+          ok: false,
+          error: `Transaction deleted, but wallet balance reversal failed: ${walletError.message}`,
+        };
+      }
+    }
   }
 
   revalidatePath('/dashboard');
@@ -182,7 +337,7 @@ export async function updateMonthlyIncome(
   }
 
   const { supabase, user } = auth;
-  const roundedIncome = Math.round(monthlyIncome * 100) / 100;
+  const roundedIncome = roundAmount(monthlyIncome);
 
   const { error: updateError } = await supabase
     .from('profiles')
@@ -239,7 +394,7 @@ export async function updateBudgetLimit(
     };
   }
 
-  const roundedLimit = Math.round(input.limitAmount * 100) / 100;
+  const roundedLimit = roundAmount(input.limitAmount);
   const monthStart = getCurrentMonthStart();
 
   const { error: upsertError } = await supabase.from('budgets').upsert(
@@ -263,3 +418,826 @@ export async function updateBudgetLimit(
   return { ok: true };
 }
 
+export async function bulkUpdateCategoryBudgets(
+  entries: BulkBudgetEntry[],
+): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to update budgets.' };
+  }
+
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return { ok: false, error: 'No budget limits provided to update.' };
+  }
+
+  const normalizedEntries = entries.map((entry) => ({
+    categoryId: entry.categoryId.trim(),
+    limitAmount: entry.limitAmount,
+  }));
+
+  for (const entry of normalizedEntries) {
+    if (!entry.categoryId) {
+      return { ok: false, error: 'Invalid budget category.' };
+    }
+    if (!Number.isFinite(entry.limitAmount) || entry.limitAmount < 0) {
+      return { ok: false, error: 'All budget limits must be ₹0 or greater.' };
+    }
+  }
+
+  const { supabase, user } = auth;
+  const uniqueCategoryIds = Array.from(
+    new Set(normalizedEntries.map((entry) => entry.categoryId)),
+  );
+
+  const { data: validCategories, error: categoriesError } = await supabase
+    .from('categories')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('kind', 'expense')
+    .in('id', uniqueCategoryIds);
+
+  if (categoriesError) {
+    return {
+      ok: false,
+      error: `Unable to verify budget categories: ${categoriesError.message}`,
+    };
+  }
+
+  const validCategorySet = new Set(
+    (validCategories ?? []).map((row) => row.id),
+  );
+  if (validCategorySet.size !== uniqueCategoryIds.length) {
+    return {
+      ok: false,
+      error: 'One or more selected categories are not valid expense categories.',
+    };
+  }
+
+  const monthStart = getCurrentMonthStart();
+  const dedupedByCategory = new Map<string, number>();
+  for (const entry of normalizedEntries) {
+    dedupedByCategory.set(entry.categoryId, roundAmount(entry.limitAmount));
+  }
+
+  const rows = Array.from(dedupedByCategory.entries()).map(
+    ([categoryId, limitAmount]) => ({
+      user_id: user.id,
+      category_id: categoryId,
+      month_start: monthStart,
+      limit_amount: limitAmount,
+    }),
+  );
+
+  const { error: upsertError } = await supabase
+    .from('budgets')
+    .upsert(rows, { onConflict: 'user_id,category_id,month_start' });
+
+  if (upsertError) {
+    return {
+      ok: false,
+      error: `Could not update spending limits: ${upsertError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function createWallet(
+  input: CreateWalletInput,
+): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to add a wallet.' };
+  }
+
+  const trimmedName = input.name.trim();
+  if (!trimmedName || trimmedName.length > 50) {
+    return {
+      ok: false,
+      error: 'Please enter a wallet name (1–50 characters).',
+    };
+  }
+
+  if (!WALLET_TYPES.includes(input.type)) {
+    return { ok: false, error: 'Please select a valid wallet type.' };
+  }
+
+  if (!Number.isFinite(input.balance) || input.balance < 0) {
+    return {
+      ok: false,
+      error: 'Starting balance must be ₹0 or greater.',
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { error: insertError } = await supabase.from('wallets').insert({
+    user_id: user.id,
+    name: trimmedName,
+    type: input.type,
+    balance: roundAmount(input.balance),
+  });
+
+  if (insertError) {
+    if (insertError.code === '23505') {
+      return {
+        ok: false,
+        error: `A wallet named "${trimmedName}" already exists.`,
+      };
+    }
+    return {
+      ok: false,
+      error: `Could not create wallet: ${insertError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function updateWalletBalance(
+  input: UpdateWalletBalanceInput,
+): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to update wallets.' };
+  }
+
+  const trimmedId = input.walletId.trim();
+  if (!trimmedId) {
+    return { ok: false, error: 'Invalid wallet.' };
+  }
+
+  if (!Number.isFinite(input.balance)) {
+    return { ok: false, error: 'Please enter a valid balance amount.' };
+  }
+
+  const { supabase, user } = auth;
+  const { error: updateError } = await supabase
+    .from('wallets')
+    .update({ balance: roundAmount(input.balance) })
+    .eq('id', trimmedId)
+    .eq('user_id', user.id);
+
+  if (updateError) {
+    return {
+      ok: false,
+      error: `Could not update wallet balance: ${updateError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function deleteWallet(walletId: string): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to delete wallets.' };
+  }
+
+  const trimmedId = walletId.trim();
+  if (!trimmedId) {
+    return { ok: false, error: 'Invalid wallet.' };
+  }
+
+  const { supabase, user } = auth;
+  const { count, error: countError } = await supabase
+    .from('wallets')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id);
+
+  if (countError) {
+    return {
+      ok: false,
+      error: `Unable to verify wallets: ${countError.message}`,
+    };
+  }
+
+  if ((count ?? 0) <= 1) {
+    return {
+      ok: false,
+      error: 'You must keep at least one wallet.',
+    };
+  }
+
+  const { error: deleteError } = await supabase
+    .from('wallets')
+    .delete()
+    .eq('id', trimmedId)
+    .eq('user_id', user.id);
+
+  if (deleteError) {
+    return {
+      ok: false,
+      error: `Could not delete wallet: ${deleteError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function createCategory(
+  input: CreateCategoryInput,
+): Promise<CreateCategoryResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to add categories.' };
+  }
+
+  const trimmedName = input.name.trim();
+  if (!trimmedName || trimmedName.length > 40) {
+    return {
+      ok: false,
+      error: 'Please enter a category name (1–40 characters).',
+    };
+  }
+
+  if (input.kind !== 'income' && input.kind !== 'expense') {
+    return { ok: false, error: 'Invalid category type.' };
+  }
+
+  const color = isValidHexColor(input.color)
+    ? input.color
+    : input.kind === 'income'
+      ? '#059669'
+      : '#2563eb';
+
+  const { supabase, user } = auth;
+  const { data: inserted, error: insertError } = await supabase
+    .from('categories')
+    .insert({
+      user_id: user.id,
+      name: trimmedName,
+      kind: input.kind,
+      color,
+    })
+    .select('id, name, kind, color')
+    .single();
+
+  if (insertError || !inserted) {
+    if (insertError?.code === '23505') {
+      return {
+        ok: false,
+        error: `Category "${trimmedName}" already exists for ${input.kind}.`,
+      };
+    }
+    return {
+      ok: false,
+      error: `Could not create category: ${insertError?.message ?? 'Unknown error'}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return {
+    ok: true,
+    category: {
+      id: inserted.id,
+      name: inserted.name,
+      kind: inserted.kind === 'income' ? 'income' : 'expense',
+      color: inserted.color || color,
+    },
+  };
+}
+
+export async function createSavingsGoal(
+  input: CreateSavingsGoalInput,
+): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to create goals.' };
+  }
+
+  const trimmedName = input.name.trim();
+  if (!trimmedName || trimmedName.length > 60) {
+    return {
+      ok: false,
+      error: 'Please enter a goal name (1–60 characters).',
+    };
+  }
+
+  if (!Number.isFinite(input.targetAmount) || input.targetAmount <= 0) {
+    return {
+      ok: false,
+      error: 'Target amount must be greater than ₹0.',
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { error: insertError } = await supabase.from('savings_goals').insert({
+    user_id: user.id,
+    name: trimmedName,
+    target_amount: roundAmount(input.targetAmount),
+    saved_amount: 0,
+  });
+
+  if (insertError) {
+    return {
+      ok: false,
+      error: `Could not create savings goal: ${insertError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function addGoalContribution(
+  input: AddGoalContributionInput,
+): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to add savings.' };
+  }
+
+  const trimmedGoalId = input.goalId.trim();
+  const trimmedWalletId = input.walletId.trim();
+  if (!trimmedGoalId || !trimmedWalletId) {
+    return { ok: false, error: 'Please select a valid goal and wallet.' };
+  }
+
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    return { ok: false, error: 'Savings amount must be greater than ₹0.' };
+  }
+
+  const trimmedDate = input.occurredOn.trim();
+  if (!isValidIsoDate(trimmedDate)) {
+    return { ok: false, error: 'Please enter a valid date.' };
+  }
+
+  const { supabase, user } = auth;
+  const [
+    { data: goal, error: goalError },
+    { data: wallet, error: walletError },
+  ] = await Promise.all([
+    supabase
+      .from('savings_goals')
+      .select('id, saved_amount')
+      .eq('id', trimmedGoalId)
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('wallets')
+      .select('id, balance')
+      .eq('id', trimmedWalletId)
+      .eq('user_id', user.id)
+      .maybeSingle(),
+  ]);
+
+  if (goalError) {
+    return { ok: false, error: `Unable to verify goal: ${goalError.message}` };
+  }
+  if (!goal) {
+    return { ok: false, error: 'Savings goal not found.' };
+  }
+
+  if (walletError) {
+    return {
+      ok: false,
+      error: `Unable to verify wallet: ${walletError.message}`,
+    };
+  }
+  if (!wallet) {
+    return { ok: false, error: 'Selected wallet not found.' };
+  }
+
+  const roundedAmount = roundAmount(input.amount);
+  const trimmedNote = input.note?.trim() ?? '';
+
+  const { data: contribution, error: insertError } = await supabase
+    .from('goal_contributions')
+    .insert({
+      user_id: user.id,
+      goal_id: goal.id,
+      wallet_id: wallet.id,
+      amount: roundedAmount,
+      note: trimmedNote.length > 0 ? trimmedNote : null,
+      occurred_on: trimmedDate,
+    })
+    .select('id')
+    .single();
+
+  if (insertError || !contribution) {
+    return {
+      ok: false,
+      error: `Could not record savings contribution: ${insertError?.message ?? 'Unknown error'}`,
+    };
+  }
+
+  const previousSaved = Number(goal.saved_amount ?? 0);
+  const nextSaved = roundAmount(previousSaved + roundedAmount);
+
+  const { error: goalUpdateError } = await supabase
+    .from('savings_goals')
+    .update({ saved_amount: nextSaved })
+    .eq('id', goal.id)
+    .eq('user_id', user.id);
+
+  if (goalUpdateError) {
+    await supabase
+      .from('goal_contributions')
+      .delete()
+      .eq('id', contribution.id)
+      .eq('user_id', user.id);
+    return {
+      ok: false,
+      error: `Could not update goal progress: ${goalUpdateError.message}`,
+    };
+  }
+
+  const nextBalance = roundAmount(Number(wallet.balance ?? 0) - roundedAmount);
+  const { error: walletUpdateError } = await supabase
+    .from('wallets')
+    .update({ balance: nextBalance })
+    .eq('id', wallet.id)
+    .eq('user_id', user.id);
+
+  if (walletUpdateError) {
+    await Promise.all([
+      supabase
+        .from('savings_goals')
+        .update({ saved_amount: previousSaved })
+        .eq('id', goal.id)
+        .eq('user_id', user.id),
+      supabase
+        .from('goal_contributions')
+        .delete()
+        .eq('id', contribution.id)
+        .eq('user_id', user.id),
+    ]);
+
+    return {
+      ok: false,
+      error: `Could not deduct from wallet balance: ${walletUpdateError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function deleteSavingsGoal(goalId: string): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to delete goals.' };
+  }
+
+  const trimmedId = goalId.trim();
+  if (!trimmedId) {
+    return { ok: false, error: 'Invalid goal.' };
+  }
+
+  const { supabase, user } = auth;
+  const { error: deleteError } = await supabase
+    .from('savings_goals')
+    .delete()
+    .eq('id', trimmedId)
+    .eq('user_id', user.id);
+
+  if (deleteError) {
+    return {
+      ok: false,
+      error: `Could not delete goal: ${deleteError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function updateSavingsGoal(
+  goalId: string,
+  name: string,
+  targetAmount: number,
+): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to update goals.' };
+  }
+
+  const trimmedGoalId = goalId.trim();
+  if (!trimmedGoalId) {
+    return { ok: false, error: 'Invalid goal.' };
+  }
+
+  const trimmedName = name.trim();
+  if (!trimmedName || trimmedName.length > 60) {
+    return {
+      ok: false,
+      error: 'Please enter a goal name (1–60 characters).',
+    };
+  }
+
+  if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+    return { ok: false, error: 'Target amount must be greater than ₹0.' };
+  }
+
+  const { supabase, user } = auth;
+  const { error: updateError } = await supabase
+    .from('savings_goals')
+    .update({
+      name: trimmedName,
+      target_amount: roundAmount(targetAmount),
+    })
+    .eq('id', trimmedGoalId)
+    .eq('user_id', user.id);
+
+  if (updateError) {
+    return {
+      ok: false,
+      error: `Could not update goal: ${updateError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function updateGoalContribution(
+  contributionId: string,
+  newAmount: number,
+  newNote: string | null | undefined,
+  newDate: string,
+): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return {
+      ok: false,
+      error: 'You must be signed in to update contributions.',
+    };
+  }
+
+  const trimmedContribId = contributionId.trim();
+  if (!trimmedContribId) {
+    return { ok: false, error: 'Invalid contribution.' };
+  }
+
+  if (!Number.isFinite(newAmount) || newAmount <= 0) {
+    return { ok: false, error: 'Savings amount must be greater than ₹0.' };
+  }
+
+  const trimmedDate = newDate.trim();
+  if (!isValidIsoDate(trimmedDate)) {
+    return { ok: false, error: 'Please enter a valid date.' };
+  }
+
+  const { supabase, user } = auth;
+  const { data: existingContrib, error: contribFetchError } = await supabase
+    .from('goal_contributions')
+    .select('id, goal_id, wallet_id, amount, note, occurred_on')
+    .eq('id', trimmedContribId)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (contribFetchError) {
+    return {
+      ok: false,
+      error: `Unable to load contribution: ${contribFetchError.message}`,
+    };
+  }
+  if (!existingContrib) {
+    return { ok: false, error: 'Contribution not found.' };
+  }
+
+  const { data: goal, error: goalFetchError } = await supabase
+    .from('savings_goals')
+    .select('id, saved_amount')
+    .eq('id', existingContrib.goal_id)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (goalFetchError || !goal) {
+    return {
+      ok: false,
+      error: `Unable to locate linked goal: ${goalFetchError?.message ?? 'Not found'}`,
+    };
+  }
+
+  let linkedWallet: { id: string; balance: number } | null = null;
+  if (existingContrib.wallet_id) {
+    const { data: walletRow, error: walletFetchError } = await supabase
+      .from('wallets')
+      .select('id, balance')
+      .eq('id', existingContrib.wallet_id)
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (walletFetchError) {
+      return {
+        ok: false,
+        error: `Unable to verify linked wallet: ${walletFetchError.message}`,
+      };
+    }
+
+    if (walletRow) {
+      linkedWallet = {
+        id: walletRow.id,
+        balance: Number(walletRow.balance ?? 0),
+      };
+    }
+  }
+
+  const oldAmount = Number(existingContrib.amount ?? 0);
+  const roundedNewAmount = roundAmount(newAmount);
+  const amountDiff = roundAmount(roundedNewAmount - oldAmount);
+  const trimmedNote = newNote?.trim() ?? '';
+  const nextNote = trimmedNote.length > 0 ? trimmedNote : null;
+
+  const { error: contribUpdateError } = await supabase
+    .from('goal_contributions')
+    .update({
+      amount: roundedNewAmount,
+      note: nextNote,
+      occurred_on: trimmedDate,
+    })
+    .eq('id', existingContrib.id)
+    .eq('user_id', user.id);
+
+  if (contribUpdateError) {
+    return {
+      ok: false,
+      error: `Could not update contribution: ${contribUpdateError.message}`,
+    };
+  }
+
+  const oldGoalSaved = Number(goal.saved_amount ?? 0);
+  const nextGoalSaved = Math.max(0, roundAmount(oldGoalSaved + amountDiff));
+
+  if (amountDiff !== 0) {
+    const { error: goalUpdateError } = await supabase
+      .from('savings_goals')
+      .update({ saved_amount: nextGoalSaved })
+      .eq('id', goal.id)
+      .eq('user_id', user.id);
+
+    if (goalUpdateError) {
+      await supabase
+        .from('goal_contributions')
+        .update({
+          amount: oldAmount,
+          note: existingContrib.note,
+          occurred_on: existingContrib.occurred_on,
+        })
+        .eq('id', existingContrib.id)
+        .eq('user_id', user.id);
+
+      return {
+        ok: false,
+        error: `Could not update goal total: ${goalUpdateError.message}`,
+      };
+    }
+
+    if (linkedWallet) {
+      const nextWalletBalance = roundAmount(linkedWallet.balance - amountDiff);
+      const { error: walletUpdateError } = await supabase
+        .from('wallets')
+        .update({ balance: nextWalletBalance })
+        .eq('id', linkedWallet.id)
+        .eq('user_id', user.id);
+
+      if (walletUpdateError) {
+        await Promise.all([
+          supabase
+            .from('savings_goals')
+            .update({ saved_amount: oldGoalSaved })
+            .eq('id', goal.id)
+            .eq('user_id', user.id),
+          supabase
+            .from('goal_contributions')
+            .update({
+              amount: oldAmount,
+              note: existingContrib.note,
+              occurred_on: existingContrib.occurred_on,
+            })
+            .eq('id', existingContrib.id)
+            .eq('user_id', user.id),
+        ]);
+
+        return {
+          ok: false,
+          error: `Could not adjust linked wallet balance: ${walletUpdateError.message}`,
+        };
+      }
+    }
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function deleteGoalContribution(
+  contributionId: string,
+): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return {
+      ok: false,
+      error: 'You must be signed in to delete contributions.',
+    };
+  }
+
+  const trimmedContribId = contributionId.trim();
+  if (!trimmedContribId) {
+    return { ok: false, error: 'Invalid contribution.' };
+  }
+
+  const { supabase, user } = auth;
+  const { data: existingContrib, error: contribFetchError } = await supabase
+    .from('goal_contributions')
+    .select('id, goal_id, wallet_id, amount')
+    .eq('id', trimmedContribId)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (contribFetchError) {
+    return {
+      ok: false,
+      error: `Unable to locate contribution: ${contribFetchError.message}`,
+    };
+  }
+  if (!existingContrib) {
+    return { ok: false, error: 'Contribution not found.' };
+  }
+
+  const { data: goal, error: goalFetchError } = await supabase
+    .from('savings_goals')
+    .select('id, saved_amount')
+    .eq('id', existingContrib.goal_id)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (goalFetchError || !goal) {
+    return {
+      ok: false,
+      error: `Unable to locate linked goal: ${goalFetchError?.message ?? 'Not found'}`,
+    };
+  }
+
+  const contribAmount = Number(existingContrib.amount ?? 0);
+
+  const { error: deleteError } = await supabase
+    .from('goal_contributions')
+    .delete()
+    .eq('id', existingContrib.id)
+    .eq('user_id', user.id);
+
+  if (deleteError) {
+    return {
+      ok: false,
+      error: `Could not delete contribution: ${deleteError.message}`,
+    };
+  }
+
+  const oldGoalSaved = Number(goal.saved_amount ?? 0);
+  const nextGoalSaved = Math.max(0, roundAmount(oldGoalSaved - contribAmount));
+
+  const { error: goalUpdateError } = await supabase
+    .from('savings_goals')
+    .update({ saved_amount: nextGoalSaved })
+    .eq('id', goal.id)
+    .eq('user_id', user.id);
+
+  if (goalUpdateError) {
+    return {
+      ok: false,
+      error: `Contribution deleted, but goal total adjustment failed: ${goalUpdateError.message}`,
+    };
+  }
+
+  if (existingContrib.wallet_id) {
+    const { data: wallet } = await supabase
+      .from('wallets')
+      .select('id, balance')
+      .eq('id', existingContrib.wallet_id)
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (wallet) {
+      const nextWalletBalance = roundAmount(
+        Number(wallet.balance ?? 0) + contribAmount,
+      );
+      const { error: walletUpdateError } = await supabase
+        .from('wallets')
+        .update({ balance: nextWalletBalance })
+        .eq('id', wallet.id)
+        .eq('user_id', user.id);
+
+      if (walletUpdateError) {
+        await supabase
+          .from('savings_goals')
+          .update({ saved_amount: oldGoalSaved })
+          .eq('id', goal.id)
+          .eq('user_id', user.id);
+
+        return {
+          ok: false,
+          error: `Could not refund wallet balance: ${walletUpdateError.message}`,
+        };
+      }
+    }
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}

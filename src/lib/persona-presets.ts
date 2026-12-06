@@ -29,6 +29,12 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
         color: '#16a34a',
       },
       {
+        id: 'stu-other-income',
+        name: 'Other',
+        kind: 'income',
+        color: '#64748b',
+      },
+      {
         id: 'stu-hostel',
         name: 'Hostel & Rent',
         kind: 'expense',
@@ -63,6 +69,12 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
         name: 'Personal & Social',
         kind: 'expense',
         color: '#ca8a04',
+      },
+      {
+        id: 'stu-other-expense',
+        name: 'Other',
+        kind: 'expense',
+        color: '#64748b',
       },
     ],
     budgets: [
@@ -119,9 +131,9 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
       },
       {
         id: 'emp-other-income',
-        name: 'Other Income',
+        name: 'Other',
         kind: 'income',
-        color: '#16a34a',
+        color: '#64748b',
       },
       {
         id: 'emp-rent',
@@ -158,6 +170,12 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
         name: 'Shopping & Leisure',
         kind: 'expense',
         color: '#db2777',
+      },
+      {
+        id: 'emp-other-expense',
+        name: 'Other',
+        kind: 'expense',
+        color: '#64748b',
       },
     ],
     budgets: [

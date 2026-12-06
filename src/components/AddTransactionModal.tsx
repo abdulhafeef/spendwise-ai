@@ -2,40 +2,72 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { addTransaction } from '@/app/dashboard/actions';
+import { InlineAddCategoryForm } from '@/components/InlineAddCategoryForm';
+import { formatCurrency } from '@/lib/format';
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   type CategoryRecord,
   type PaymentMethod,
   type TransactionType,
+  type WalletRecord,
 } from '@/types/finance';
 
 interface AddTransactionModalProps {
   onClose: () => void;
   categories: CategoryRecord[];
+  wallets: WalletRecord[];
+  currency: string;
   defaultDate: string;
+}
+
+function getDefaultPaymentMethodForWallet(
+  wallet?: WalletRecord,
+): PaymentMethod {
+  if (wallet?.type === 'cash') {
+    return 'cash';
+  }
+  if (wallet?.type === 'bank' || wallet?.type === 'upi') {
+    return 'upi';
+  }
+  return 'upi';
 }
 
 export function AddTransactionModal({
   onClose,
   categories,
+  wallets,
+  currency,
   defaultDate,
 }: AddTransactionModalProps) {
   const router = useRouter();
   const [kind, setKind] = useState<TransactionType>('expense');
-  const filteredCategories = categories.filter((c) => c.kind === kind);
+  const [localCategories, setLocalCategories] =
+    useState<CategoryRecord[]>(categories);
+  const filteredCategories = localCategories.filter((c) => c.kind === kind);
 
   const [categoryId, setCategoryId] = useState<string>(
     () => categories.find((c) => c.kind === 'expense')?.id ?? '',
   );
+  const [walletId, setWalletId] = useState<string>(() => wallets[0]?.id ?? '');
   const [amount, setAmount] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() =>
+    getDefaultPaymentMethodForWallet(wallets[0]),
+  );
   const [occurredOn, setOccurredOn] = useState(defaultDate);
+  const [otherLabel, setOtherLabel] = useState('');
   const [note, setNote] = useState('');
+  const [showAddCategory, setShowAddCategory] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const selectedCategory = filteredCategories.find(
+    (category) => category.id === categoryId,
+  );
+  const isOtherCategory =
+    selectedCategory?.name.trim().toLowerCase() === 'other';
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -50,11 +82,54 @@ export function AddTransactionModal({
 
   function handleKindChange(nextKind: TransactionType) {
     setKind(nextKind);
+    setShowAddCategory(false);
     setError(null);
-    const matching = categories.filter((c) => c.kind === nextKind);
+    const matching = localCategories.filter((c) => c.kind === nextKind);
     if (!matching.some((c) => c.id === categoryId)) {
-      setCategoryId(matching[0]?.id ?? '');
+      const nextId = matching[0]?.id ?? '';
+      setCategoryId(nextId);
+      const nextCategory = matching.find((c) => c.id === nextId);
+      if (nextCategory?.name.trim().toLowerCase() !== 'other') {
+        setOtherLabel('');
+      }
     }
+  }
+
+  function handleWalletChange(nextWalletId: string) {
+    setWalletId(nextWalletId);
+    const selectedWallet = wallets.find((wallet) => wallet.id === nextWalletId);
+    if (selectedWallet?.type === 'cash') {
+      setPaymentMethod('cash');
+    } else if (
+      selectedWallet?.type === 'bank' ||
+      selectedWallet?.type === 'upi'
+    ) {
+      setPaymentMethod('upi');
+    }
+  }
+
+  function handleCategoryChange(nextCategoryId: string) {
+    setCategoryId(nextCategoryId);
+    const nextCategory = filteredCategories.find(
+      (c) => c.id === nextCategoryId,
+    );
+    if (nextCategory?.name.trim().toLowerCase() !== 'other') {
+      setOtherLabel('');
+    }
+  }
+
+  function handleCategoryCreated(newCategory: CategoryRecord) {
+    setLocalCategories((prev) => {
+      if (prev.some((c) => c.id === newCategory.id)) {
+        return prev;
+      }
+      return [...prev, newCategory].sort((a, b) => a.name.localeCompare(b.name));
+    });
+    setCategoryId(newCategory.id);
+    if (newCategory.name.trim().toLowerCase() !== 'other') {
+      setOtherLabel('');
+    }
+    setShowAddCategory(false);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -72,10 +147,22 @@ export function AddTransactionModal({
       return;
     }
 
+    if (!walletId) {
+      setError('Please select a wallet.');
+      return;
+    }
+
     if (!occurredOn) {
       setError('Please choose a date.');
       return;
     }
+
+    const trimmedSpecify = isOtherCategory ? otherLabel.trim() : '';
+    const trimmedNote = note.trim();
+    const combinedNote =
+      trimmedSpecify && trimmedNote
+        ? `${trimmedSpecify} — ${trimmedNote}`
+        : trimmedSpecify || trimmedNote;
 
     setIsSubmitting(true);
     try {
@@ -83,9 +170,10 @@ export function AddTransactionModal({
         kind,
         amount: parsedAmount,
         categoryId,
+        walletId,
         paymentMethod,
         occurredOn,
-        note,
+        note: combinedNote,
       });
 
       if (!result.ok) {
@@ -189,7 +277,7 @@ export function AddTransactionModal({
                 name="amount"
                 type="number"
                 inputMode="decimal"
-                step="0.01"
+                step="any"
                 min="0.01"
                 required
                 disabled={isSubmitting}
@@ -203,18 +291,59 @@ export function AddTransactionModal({
 
           <div>
             <label
-              htmlFor="tx-category"
+              htmlFor="tx-wallet"
               className="block text-sm font-medium text-slate-900"
             >
-              Category
+              Wallet
             </label>
+            <select
+              id="tx-wallet"
+              name="wallet_id"
+              required
+              disabled={isSubmitting || wallets.length === 0}
+              value={walletId}
+              onChange={(event) => handleWalletChange(event.target.value)}
+              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+            >
+              {wallets.length === 0 ? (
+                <option value="">No wallets available</option>
+              ) : (
+                wallets.map((wallet) => (
+                  <option key={wallet.id} value={wallet.id}>
+                    {wallet.name} ({formatCurrency(wallet.balance, currency)})
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="tx-category"
+                className="block text-sm font-medium text-slate-900"
+              >
+                Category
+              </label>
+              {!showAddCategory && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowAddCategory(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
+                >
+                  <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>Add Category</span>
+                </button>
+              )}
+            </div>
             <select
               id="tx-category"
               name="category_id"
               required
               disabled={isSubmitting || filteredCategories.length === 0}
               value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
+              onChange={(event) => handleCategoryChange(event.target.value)}
               className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
             >
               {filteredCategories.length === 0 ? (
@@ -227,6 +356,41 @@ export function AddTransactionModal({
                 ))
               )}
             </select>
+
+            {isOtherCategory && (
+              <div className="mt-3">
+                <label
+                  htmlFor="tx-other-specify"
+                  className="block text-sm font-medium text-slate-900"
+                >
+                  Specify Other{' '}
+                  <span className="font-normal text-slate-500">
+                    (e.g., Scooter Petrol, Juice, Friend)
+                  </span>
+                </label>
+                <input
+                  id="tx-other-specify"
+                  name="other_label"
+                  type="text"
+                  maxLength={80}
+                  disabled={isSubmitting}
+                  value={otherLabel}
+                  onChange={(event) => setOtherLabel(event.target.value)}
+                  placeholder="e.g., Scooter Petrol, Juice, Friend"
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                />
+              </div>
+            )}
+
+            {showAddCategory && (
+              <div className="mt-2">
+                <InlineAddCategoryForm
+                  defaultKind={kind}
+                  onCancel={() => setShowAddCategory(false)}
+                  onCreated={handleCategoryCreated}
+                />
+              </div>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -316,7 +480,11 @@ export function AddTransactionModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || filteredCategories.length === 0}
+              disabled={
+                isSubmitting ||
+                filteredCategories.length === 0 ||
+                wallets.length === 0
+              }
               className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
             >
               {isSubmitting ? 'Saving...' : 'Save Transaction'}
@@ -327,4 +495,3 @@ export function AddTransactionModal({
     </div>
   );
 }
-
