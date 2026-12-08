@@ -17,10 +17,12 @@ import {
   WALLET_TYPE_LABELS,
   type CategoryRecord,
   type QuickAddParsedTransaction,
+  type UserPersona,
   type WalletRecord,
 } from '@/types/finance';
 
 interface QuickAddBarProps {
+  persona: UserPersona;
   wallets: WalletRecord[];
   categories: CategoryRecord[];
   currency: string;
@@ -33,22 +35,26 @@ function getTypeBadge(type: QuickAddParsedTransaction['type']) {
     case 'income':
       return {
         label: 'Income',
-        classes: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        classes:
+          'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400',
       };
     case 'transfer':
       return {
         label: 'Transfer',
-        classes: 'border-sky-200 bg-sky-50 text-sky-800',
+        classes:
+          'border-sky-200 bg-sky-50 text-sky-800 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-300',
       };
     case 'expense':
       return {
         label: 'Expense',
-        classes: 'border-red-200 bg-red-50 text-red-800',
+        classes:
+          'border-red-200 bg-red-50 text-red-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400',
       };
   }
 }
 
 export function QuickAddBar({
+  persona,
   wallets,
   categories,
   currency,
@@ -65,13 +71,16 @@ export function QuickAddBar({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [successNote, setSuccessNote] = useState<string | null>(null);
 
+  const exampleHint =
+    persona === 'employee'
+      ? 'Try: "12000 house rent online" or "5000 salary to savings"'
+      : 'Try: "100 petrol cash" or "500 canara to cash"';
+
   async function handleParse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = inputText.trim();
     if (!trimmed) {
-      setParseError(
-        'Enter an entry like "100 petrol cash" or "500 canara to cash".',
-      );
+      setParseError(`Enter an entry. ${exampleHint}`);
       return;
     }
 
@@ -97,6 +106,7 @@ export function QuickAddBar({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: trimmed,
+          persona,
           wallets: simplifiedWallets,
           categories: simplifiedCategories,
         }),
@@ -208,18 +218,18 @@ export function QuickAddBar({
   return (
     <section
       aria-label="AI Quick Add"
-      className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+      className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-zinc-800 dark:text-zinc-100">
             <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-slate-950">
+            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
               AI Quick Add
             </h2>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-zinc-400">
               Type natural text to log an expense, income, or wallet transfer in
               seconds.
             </p>
@@ -241,14 +251,14 @@ export function QuickAddBar({
             if (parseError) setParseError(null);
             if (successNote) setSuccessNote(null);
           }}
-          placeholder='Try: "100 petrol cash" or "500 canara to cash"'
+          placeholder={exampleHint}
           aria-label="Quick add natural language transaction"
-          className="block min-h-[44px] w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+          className="block min-h-[44px] w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
         />
         <button
           type="submit"
           disabled={isParsing || isSaving || wallets.length === 0}
-          className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 sm:w-auto sm:text-sm"
+          className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 sm:w-auto sm:text-sm dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
         >
           <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
           <span>{isParsing ? 'Parsing...' : 'Quick Add'}</span>
@@ -256,7 +266,10 @@ export function QuickAddBar({
       </form>
 
       {parseError && (
-        <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+        <p
+          role="alert"
+          className="mt-2 text-xs font-medium text-red-700 dark:text-rose-400"
+        >
           {parseError}
         </p>
       )}
@@ -264,14 +277,14 @@ export function QuickAddBar({
       {successNote && !parsedPreview && (
         <p
           role="status"
-          className="mt-2 text-xs font-semibold text-emerald-700"
+          className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
         >
           {successNote}
         </p>
       )}
 
       {parsedPreview && badge && (
-        <div className="mt-3 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:p-4">
+        <div className="mt-3 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:p-4 dark:border-white/[0.06] dark:bg-[#18181B]">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span
@@ -279,14 +292,14 @@ export function QuickAddBar({
               >
                 {badge.label}
               </span>
-              <span className="font-mono text-base font-bold tabular-nums text-slate-950">
+              <span className="font-mono text-base font-bold tabular-nums text-slate-950 dark:text-white">
                 {formatCurrency(parsedPreview.amount, currency)}
               </span>
               <span
                 className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
                   parsedPreview.source === 'gemini'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400'
+                    : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400'
                 }`}
               >
                 {parsedPreview.source === 'gemini'
@@ -303,19 +316,19 @@ export function QuickAddBar({
                 setSaveError(null);
               }}
               aria-label="Dismiss parsed preview"
-              className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900 disabled:opacity-50"
+              className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
 
           <div className="mt-2.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
-            <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2">
-              <p className="text-[11px] font-medium text-slate-500">
+            <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-white/[0.08] dark:bg-[#111114]">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
                 {parsedPreview.type === 'transfer' ? 'Route' : 'Category'}
               </p>
               {parsedPreview.type === 'transfer' ? (
-                <p className="mt-0.5 flex flex-wrap items-center gap-1 font-semibold text-slate-900">
+                <p className="mt-0.5 flex flex-wrap items-center gap-1 font-semibold text-slate-900 dark:text-zinc-100">
                   <span className="truncate">
                     {parsedPreview.walletName ?? 'Select From'}
                   </span>
@@ -325,18 +338,18 @@ export function QuickAddBar({
                   </span>
                 </p>
               ) : (
-                <p className="mt-0.5 truncate font-semibold text-slate-900">
+                <p className="mt-0.5 truncate font-semibold text-slate-900 dark:text-zinc-100">
                   {parsedPreview.categoryName ?? 'Uncategorized'}
                 </p>
               )}
             </div>
 
-            <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2">
-              <p className="text-[11px] font-medium text-slate-500">
+            <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-white/[0.08] dark:bg-[#111114]">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
                 {parsedPreview.type === 'transfer' ? 'Method' : 'Wallet'}
               </p>
               {parsedPreview.type === 'transfer' ? (
-                <p className="mt-0.5 truncate font-semibold text-slate-900">
+                <p className="mt-0.5 truncate font-semibold text-slate-900 dark:text-zinc-100">
                   {PAYMENT_METHOD_LABELS[parsedPreview.paymentMethod]}
                 </p>
               ) : (
@@ -366,34 +379,48 @@ export function QuickAddBar({
                           : prev,
                       );
                     }}
-                    className="min-h-[36px] w-full min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="min-h-[36px] w-full min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500"
                   >
                     {!parsedPreview.walletId && (
-                      <option value="">Select wallet...</option>
+                      <option
+                        value=""
+                        className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                      >
+                        Select wallet...
+                      </option>
                     )}
                     {wallets.map((wallet) => (
-                      <option key={wallet.id} value={wallet.id}>
+                      <option
+                        key={wallet.id}
+                        value={wallet.id}
+                        className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                      >
                         {wallet.name} ({WALLET_TYPE_LABELS[wallet.type]})
                       </option>
                     ))}
                   </select>
-                  <span className="truncate text-[11px] text-slate-500">
+                  <span className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
                     Method: {PAYMENT_METHOD_LABELS[parsedPreview.paymentMethod]}
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2">
-              <p className="text-[11px] font-medium text-slate-500">Note</p>
-              <p className="mt-0.5 truncate font-semibold text-slate-900">
+            <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-white/[0.08] dark:bg-[#111114]">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                Note
+              </p>
+              <p className="mt-0.5 truncate font-semibold text-slate-900 dark:text-zinc-100">
                 {parsedPreview.note || '—'}
               </p>
             </div>
           </div>
 
           {saveError && (
-            <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+            <p
+              role="alert"
+              className="mt-2 text-xs font-medium text-red-700 dark:text-rose-400"
+            >
               {saveError}
             </p>
           )}
@@ -408,7 +435,7 @@ export function QuickAddBar({
                 setSaveError(null);
                 onEditParsed(current);
               }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 disabled:opacity-50 sm:w-auto"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 disabled:opacity-50 sm:w-auto dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Edit</span>
@@ -417,7 +444,7 @@ export function QuickAddBar({
               type="button"
               disabled={isSaving}
               onClick={() => void handleConfirmAndSave()}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:bg-slate-400 sm:w-auto"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:bg-slate-400 sm:w-auto dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
             >
               <Check aria-hidden="true" className="h-3.5 w-3.5" />
               <span>{isSaving ? 'Saving...' : 'Confirm & Save'}</span>

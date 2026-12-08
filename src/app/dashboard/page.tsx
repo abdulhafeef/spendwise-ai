@@ -85,10 +85,10 @@ async function DashboardLoader() {
 
   if (profileError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-[#09090B]">
         <div
           role="alert"
-          className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-sm text-red-800"
+          className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-sm text-red-800 dark:border-rose-500/20 dark:bg-[#111114] dark:text-rose-400"
         >
           Unable to load your profile: {profileError.message}
         </div>
@@ -178,21 +178,21 @@ async function DashboardLoader() {
       queryError.message.toLowerCase().includes('schema cache');
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-[#09090B]">
         <div
           role="alert"
-          className="max-w-lg space-y-2 rounded-xl border border-red-200 bg-white p-6 text-sm text-red-800"
+          className="max-w-lg space-y-2 rounded-xl border border-red-200 bg-white p-6 text-sm text-red-800 dark:border-rose-500/20 dark:bg-[#111114] dark:text-rose-400"
         >
           <p className="font-semibold">Unable to load dashboard data</p>
           <p>{queryError.message}</p>
           {isMigrationMissing && (
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-zinc-400">
               Make sure you have executed{' '}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-900">
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-900 dark:bg-[#18181B] dark:text-zinc-100">
                 supabase/migrations/002_wallets_and_goals.sql
               </code>{' '}
               and{' '}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-900">
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-900 dark:bg-[#18181B] dark:text-zinc-100">
                 supabase/migrations/milestone6_complete.sql
               </code>{' '}
               in your Supabase SQL Editor.
@@ -406,7 +406,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-600">
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-600 dark:bg-[#09090B] dark:text-zinc-400">
           Loading dashboard...
         </div>
       }

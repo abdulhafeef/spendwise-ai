@@ -59,17 +59,24 @@ function fmt(amount: number, currency: string): string {
 
 export function buildFallbackInsights(snapshot: InsightsSnapshot): InsightCard[] {
   const currency = snapshot.currency || 'INR';
+  const isEmployee = snapshot.persona === 'employee';
+  const paceTitle = isEmployee ? 'Salary Runway' : 'Monthly Cash Pace';
   const cards: InsightCard[] = [];
 
   if (snapshot.avgDailySpend <= 0) {
     cards.push({
-      title: 'Monthly Cash Pace',
+      title: paceTitle,
       badge: 'On Track',
       metric: `${fmt(snapshot.safeDailySpend, currency)}/day`,
-      message: `No spending logged yet; your ${fmt(
-        snapshot.totalBalance,
-        currency,
-      )} covers ${snapshot.daysRemainingInMonth} remaining days.`,
+      message: isEmployee
+        ? `No expenses logged yet; your ${fmt(
+            snapshot.totalBalance,
+            currency,
+          )} covers ${snapshot.daysRemainingInMonth} remaining days plus bills.`
+        : `No spending logged yet; your ${fmt(
+            snapshot.totalBalance,
+            currency,
+          )} covers ${snapshot.daysRemainingInMonth} remaining days.`,
       tone: 'positive',
     });
   } else {
@@ -80,7 +87,7 @@ export function buildFallbackInsights(snapshot: InsightsSnapshot): InsightCard[]
 
     if (daysAtPace < snapshot.daysRemainingInMonth) {
       cards.push({
-        title: 'Monthly Cash Pace',
+        title: paceTitle,
         badge: 'Tight Pace',
         metric: `${daysAtPace} ${daysAtPace === 1 ? 'day' : 'days'} left`,
         message: `At ${fmt(snapshot.avgDailySpend, currency)}/day, aim for ≤ ${fmt(
@@ -91,7 +98,7 @@ export function buildFallbackInsights(snapshot: InsightsSnapshot): InsightCard[]
       });
     } else {
       cards.push({
-        title: 'Monthly Cash Pace',
+        title: paceTitle,
         badge: 'On Track',
         metric: `${fmt(snapshot.safeDailySpend, currency)}/day`,
         message: `Your ${fmt(
@@ -159,11 +166,12 @@ export function buildFallbackInsights(snapshot: InsightsSnapshot): InsightCard[]
 
   if (snapshot.goals.length === 0) {
     cards.push({
-      title: 'Savings Goals',
+      title: isEmployee ? 'Emergency Fund' : 'Savings Goals',
       badge: 'Get Started',
       metric: `${fmt(0, currency)} saved`,
-      message:
-        'Create a goal under Budgets → Savings Goals to separate savings from spendable cash.',
+      message: isEmployee
+        ? 'Start an Emergency Fund goal under Budgets → Savings Goals separate from monthly salary bills.'
+        : 'Create a goal under Budgets → Savings Goals to separate savings from spendable cash.',
       tone: 'tip',
     });
   } else {

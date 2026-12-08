@@ -263,7 +263,7 @@ export function AddTransactionModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-transaction-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
       onClick={() => {
         if (!isSubmitting) {
           onClose();
@@ -271,13 +271,13 @@ export function AddTransactionModal({
       }}
     >
       <div
-        className="max-h-[90dvh] w-full max-w-full overflow-y-auto overflow-x-hidden rounded-t-2xl border border-slate-200 bg-white p-5 pb-6 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6"
+        className="max-h-[90dvh] w-full max-w-full overflow-y-auto overflow-x-hidden rounded-t-2xl border border-slate-200 bg-white p-5 pb-6 text-slate-900 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6 dark:border-white/[0.08] dark:bg-[#111114] dark:text-zinc-50"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-white/[0.08]">
           <h2
             id="add-transaction-title"
-            className="text-base font-semibold text-slate-950 sm:text-lg"
+            className="text-base font-semibold text-slate-950 sm:text-lg dark:text-white"
           >
             {kind === 'transfer' ? 'Wallet Transfer' : 'Add Transaction'}
           </h2>
@@ -286,7 +286,7 @@ export function AddTransactionModal({
             disabled={isSubmitting}
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <X aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -296,7 +296,7 @@ export function AddTransactionModal({
           <div
             role="group"
             aria-label="Transaction type"
-            className="grid grid-cols-3 rounded-lg border border-slate-200 bg-slate-100 p-1"
+            className="grid grid-cols-3 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-zinc-800 dark:bg-[#18181B]"
           >
             <button
               type="button"
@@ -305,8 +305,8 @@ export function AddTransactionModal({
               onClick={() => handleKindChange('expense')}
               className={`min-h-[44px] rounded-md py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 kind === 'expense'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:text-slate-950'
+                  ? 'bg-slate-900 text-white dark:border dark:border-rose-500/25 dark:bg-rose-500/15 dark:text-rose-400'
+                  : 'text-slate-700 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-zinc-100'
               }`}
             >
               Expense
@@ -318,8 +318,8 @@ export function AddTransactionModal({
               onClick={() => handleKindChange('income')}
               className={`min-h-[44px] rounded-md py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 kind === 'income'
-                  ? 'bg-emerald-700 text-white'
-                  : 'text-slate-700 hover:text-slate-950'
+                  ? 'bg-emerald-700 text-white dark:border dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400'
+                  : 'text-slate-700 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-zinc-100'
               }`}
             >
               Income
@@ -331,8 +331,8 @@ export function AddTransactionModal({
               onClick={() => handleKindChange('transfer')}
               className={`min-h-[44px] rounded-md py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 kind === 'transfer'
-                  ? 'bg-sky-700 text-white'
-                  : 'text-slate-700 hover:text-slate-950'
+                  ? 'bg-sky-700 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
+                  : 'text-slate-700 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-zinc-100'
               }`}
             >
               Transfer
@@ -342,14 +342,14 @@ export function AddTransactionModal({
           <div>
             <label
               htmlFor="tx-amount"
-              className="block text-sm font-medium text-slate-900"
+              className="block text-sm font-medium text-slate-900 dark:text-zinc-300"
             >
               Amount (INR)
             </label>
             <div className="relative mt-1.5">
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center font-mono text-sm font-semibold text-slate-500"
+                className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center font-mono text-sm font-semibold text-slate-500 dark:text-zinc-400"
               >
                 ₹
               </span>
@@ -365,7 +365,7 @@ export function AddTransactionModal({
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 placeholder="0"
-                className="block w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3.5 pl-8 font-mono text-base font-semibold text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                className="block w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3.5 pl-8 font-mono text-base font-semibold text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
               />
             </div>
           </div>
@@ -373,7 +373,7 @@ export function AddTransactionModal({
           <div>
             <label
               htmlFor="tx-wallet"
-              className="block text-sm font-medium text-slate-900"
+              className="block text-sm font-medium text-slate-900 dark:text-zinc-300"
             >
               {kind === 'transfer' ? 'From Wallet' : 'Wallet'}
             </label>
@@ -384,13 +384,22 @@ export function AddTransactionModal({
               disabled={isSubmitting || wallets.length === 0}
               value={walletId}
               onChange={(event) => handleWalletChange(event.target.value)}
-              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
             >
               {wallets.length === 0 ? (
-                <option value="">No wallets available</option>
+                <option
+                  value=""
+                  className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                >
+                  No wallets available
+                </option>
               ) : (
                 wallets.map((wallet) => (
-                  <option key={wallet.id} value={wallet.id}>
+                  <option
+                    key={wallet.id}
+                    value={wallet.id}
+                    className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                  >
                     {wallet.name} ({formatCurrency(wallet.balance, currency)})
                   </option>
                 ))
@@ -403,7 +412,7 @@ export function AddTransactionModal({
               <div>
                 <label
                   htmlFor="tx-to-wallet"
-                  className="block text-sm font-medium text-slate-900"
+                  className="block text-sm font-medium text-slate-900 dark:text-zinc-300"
                 >
                   To Wallet
                 </label>
@@ -417,16 +426,22 @@ export function AddTransactionModal({
                     setToWalletId(event.target.value);
                     setError(null);
                   }}
-                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                 >
                   {wallets.length < 2 ? (
-                    <option value="">Add another wallet first</option>
+                    <option
+                      value=""
+                      className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                    >
+                      Add another wallet first
+                    </option>
                   ) : (
                     wallets.map((wallet) => (
                       <option
                         key={wallet.id}
                         value={wallet.id}
                         disabled={wallet.id === walletId}
+                        className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
                       >
                         {wallet.name} ({formatCurrency(wallet.balance, currency)})
                         {wallet.id === walletId ? ' (From Wallet)' : ''}
@@ -435,12 +450,12 @@ export function AddTransactionModal({
                   )}
                 </select>
                 {wallets.length < 2 && (
-                  <p className="mt-1 text-xs text-amber-700">
+                  <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
                     Add at least 2 wallets under Overview to log wallet transfers.
                   </p>
                 )}
                 {wallets.length >= 2 && isSameTransferWallet && (
-                  <p role="alert" className="mt-1 text-xs font-medium text-red-700">
+                  <p role="alert" className="mt-1 text-xs font-medium text-red-700 dark:text-rose-400">
                     From Wallet and To Wallet cannot be the same.
                   </p>
                 )}
@@ -449,7 +464,7 @@ export function AddTransactionModal({
               <div>
                 <label
                   htmlFor="tx-transfer-date"
-                  className="block text-sm font-medium text-slate-900"
+                  className="block text-sm font-medium text-slate-900 dark:text-zinc-300"
                 >
                   Date
                 </label>
@@ -461,7 +476,7 @@ export function AddTransactionModal({
                   disabled={isSubmitting}
                   value={occurredOn}
                   onChange={(event) => setOccurredOn(event.target.value)}
-                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                 />
               </div>
             </>
@@ -471,7 +486,7 @@ export function AddTransactionModal({
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="tx-category"
-                    className="block text-sm font-medium text-slate-900"
+                    className="block text-sm font-medium text-slate-900 dark:text-zinc-300"
                   >
                     Category
                   </label>
@@ -480,7 +495,7 @@ export function AddTransactionModal({
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => setShowAddCategory(true)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white"
                     >
                       <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                       <span>Add Category</span>
@@ -494,13 +509,22 @@ export function AddTransactionModal({
                   disabled={isSubmitting || filteredCategories.length === 0}
                   value={categoryId}
                   onChange={(event) => handleCategoryChange(event.target.value)}
-                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                 >
                   {filteredCategories.length === 0 ? (
-                    <option value="">No categories available</option>
+                    <option
+                      value=""
+                      className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                    >
+                      No categories available
+                    </option>
                   ) : (
                     filteredCategories.map((category) => (
-                      <option key={category.id} value={category.id}>
+                      <option
+                        key={category.id}
+                        value={category.id}
+                        className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                      >
                         {category.name}
                       </option>
                     ))
@@ -511,11 +535,15 @@ export function AddTransactionModal({
                   <div className="mt-3">
                     <label
                       htmlFor="tx-other-specify"
-                      className="block text-sm font-medium text-slate-900"
+                      className="block text-sm font-medium text-slate-900 dark:text-zinc-100"
                     >
-                      Specify Other{' '}
-                      <span className="font-normal text-slate-500">
-                        (e.g., Scooter Petrol, Juice, Friend)
+                      {kind === 'income'
+                        ? 'Where did this money come from?'
+                        : 'What was this expense for?'}{' '}
+                      <span className="font-normal text-slate-500 dark:text-zinc-400">
+                        {kind === 'income'
+                          ? '(e.g., Bonus, Gift, Cashback)'
+                          : '(e.g., Scooter Petrol, Juice, Courier)'}
                       </span>
                     </label>
                     <input
@@ -526,8 +554,12 @@ export function AddTransactionModal({
                       disabled={isSubmitting}
                       value={otherLabel}
                       onChange={(event) => setOtherLabel(event.target.value)}
-                      placeholder="e.g., Scooter Petrol, Juice, Friend"
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                      placeholder={
+                        kind === 'income'
+                          ? 'e.g., Freelance bonus, Friend returned, Gift'
+                          : 'e.g., Scooter Petrol, Juice, Courier'
+                      }
+                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                     />
                   </div>
                 )}
@@ -547,7 +579,7 @@ export function AddTransactionModal({
                 <div>
                   <label
                     htmlFor="tx-payment-method"
-                    className="block text-sm font-medium text-slate-900"
+                    className="block text-sm font-medium text-slate-900 dark:text-zinc-300"
                   >
                     Payment Method
                   </label>
@@ -560,10 +592,14 @@ export function AddTransactionModal({
                     onChange={(event) =>
                       setPaymentMethod(event.target.value as PaymentMethod)
                     }
-                    className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                    className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                   >
                     {PAYMENT_METHODS.map((method) => (
-                      <option key={method} value={method}>
+                      <option
+                        key={method}
+                        value={method}
+                        className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                      >
                         {PAYMENT_METHOD_LABELS[method]}
                       </option>
                     ))}
@@ -573,7 +609,7 @@ export function AddTransactionModal({
                 <div>
                   <label
                     htmlFor="tx-date"
-                    className="block text-sm font-medium text-slate-900"
+                    className="block text-sm font-medium text-slate-900 dark:text-zinc-300"
                   >
                     Date
                   </label>
@@ -585,7 +621,7 @@ export function AddTransactionModal({
                     disabled={isSubmitting}
                     value={occurredOn}
                     onChange={(event) => setOccurredOn(event.target.value)}
-                    className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                    className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                   />
                 </div>
               </div>
@@ -595,9 +631,12 @@ export function AddTransactionModal({
           <div>
             <label
               htmlFor="tx-note"
-              className="block text-sm font-medium text-slate-900"
+              className="block text-sm font-medium text-slate-900 dark:text-zinc-300"
             >
-              Note <span className="font-normal text-slate-500">(optional)</span>
+              Note{' '}
+              <span className="font-normal text-slate-500 dark:text-zinc-400">
+                (optional)
+              </span>
             </label>
             <input
               id="tx-note"
@@ -610,16 +649,16 @@ export function AddTransactionModal({
               placeholder={
                 kind === 'transfer'
                   ? 'e.g. ATM Withdrawal, Bank transfer'
-                  : 'e.g. Mess dinner, Metro card, Freelance payout'
+                  : 'e.g. Groceries, Metro card, Salary credit'
               }
-              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
             />
           </div>
 
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400"
             >
               {error}
             </div>
@@ -630,7 +669,7 @@ export function AddTransactionModal({
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 sm:w-auto"
+              className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 sm:w-auto dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               Cancel
             </button>
@@ -643,7 +682,7 @@ export function AddTransactionModal({
                   ? wallets.length < 2 || isSameTransferWallet
                   : filteredCategories.length === 0)
               }
-              className="min-h-[44px] w-full rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400 sm:w-auto"
+              className="min-h-[44px] w-full rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400 sm:w-auto dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
             >
               {isSubmitting
                 ? 'Saving...'

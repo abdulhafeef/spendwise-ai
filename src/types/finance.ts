@@ -55,10 +55,16 @@ export interface BudgetPreset {
   monthStart: string;
 }
 
+export interface WalletPreset {
+  name: string;
+  type: WalletType;
+}
+
 export interface PersonaConfig {
   persona: UserPersona;
   label: string;
   description: string;
+  wallets: WalletPreset[];
   categories: CategoryPreset[];
   budgets: BudgetPreset[];
   defaultIncome: number;

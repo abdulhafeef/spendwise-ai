@@ -19,7 +19,7 @@ export default function RootPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-600">
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-600 dark:bg-[#09090B] dark:text-zinc-400">
           Redirecting...
         </div>
       }

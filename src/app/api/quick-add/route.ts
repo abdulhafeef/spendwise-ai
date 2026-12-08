@@ -13,6 +13,7 @@ import {
 
 interface QuickAddRequestBody {
   text?: string;
+  persona?: string;
   wallets?: Array<{ id?: string; name?: string; type?: string }>;
   categories?: Array<{ id?: string; name?: string; kind?: string }>;
 }
@@ -75,6 +76,7 @@ export async function POST(request: Request) {
         }))
     : [];
 
+  const persona = body.persona === 'employee' ? 'employee' : 'student';
   const incomeCategories = categories
     .filter((c) => c.kind === 'income')
     .map((c) => c.name);
@@ -82,13 +84,19 @@ export async function POST(request: Request) {
     .filter((c) => c.kind === 'expense')
     .map((c) => c.name);
 
+  const personaContext =
+    persona === 'employee'
+      ? 'Active Mode: Employee (Salaried INR user). Expect entries like Monthly Salary, Bonus & Incentives, Reimbursements, Side Income, House Rent / PG, Bills & Utilities, EMI & Loans, Health & Insurance, and transfers like "salary to savings" (Salary Account -> Savings Account).'
+      : 'Active Mode: Student (INR user). Expect entries like Allowance & Support, Stipend & Freelance, Hostel & Rent, Mess & Dining, Campus Commute, and transfers like "canara to cash".';
+
   const prompt = [
     'You parse natural-language personal finance entries in Indian Rupees (INR).',
+    personaContext,
     'Carefully read the full English sentence and extract structured transaction data using ONLY the wallets and categories below.',
     'Transaction type rules:',
-    '- Money coming TO the user is ALWAYS type = "income": e.g., "600 father gave me", "500 father gave me for food", "200 friend returned", "salary 25000", "got 300 from mom".',
-    '- Money going OUT from the user is type = "expense": e.g., "100 gave to sister", "80 coffee", "200 petrol cash".',
-    '- Money moved between the user\'s own wallets is type = "transfer": e.g., "500 canara to cash", "atm withdrawal 1000". Set wallet_id to the source wallet id, to_wallet_id to the destination wallet id, and category to null.',
+    '- Money coming TO the user is ALWAYS type = "income": e.g., "600 father gave me", "500 father gave me for food", "200 friend returned", "salary 85000", "2500 reimbursement credited".',
+    '- Money going OUT from the user is type = "expense": e.g., "100 gave to sister", "80 coffee", "12000 house rent online", "4500 emi bank".',
+    '- Money moved between the user\'s own wallets is type = "transfer": e.g., "500 canara to cash", "5000 salary to savings", "atm withdrawal 1000". Set wallet_id to the source wallet id, to_wallet_id to the destination wallet id, and category to null.',
     'Category matching rules:',
     `- If type === "income", ONLY pick category from IncomeCategories: ${JSON.stringify(incomeCategories)}. NEVER pick an expense category (such as food or dining) even if the note mentions "for food". If none fits, pick "Other".`,
     `- If type === "expense", ONLY pick category from ExpenseCategories: ${JSON.stringify(expenseCategories)}. If none fits clearly, pick "Other".`,
@@ -96,7 +104,7 @@ export async function POST(request: Request) {
     '- Each wallet in Wallets has {id, name, type}.',
     '- If the text says online, upi, gpay, google pay, phonepe, paytm, bhim, bank, account, credited, neft, imps, card, swipe, netbanking, or transfer, ALWAYS select a bank/digital wallet (type !== "cash"), NEVER a cash wallet.',
     '- If the text says cash, by hand, in hand, hand, notes, or coins, select a cash wallet.',
-    '- If a specific wallet name (like canara, baroda, sbi, hdfc) appears in the text, pick that exact wallet.',
+    '- If a specific wallet name (like salary, savings, canara, baroda, sbi, hdfc) appears in the text, pick that exact wallet.',
     '- Only pick a cash wallet by default if no digital keyword is present and no other wallet fits.',
     '- Choose payment_method from: "upi", "cash", "debit_card", "credit_card", "bank_transfer". For "online" / UPI / GPay / PhonePe / Paytm, use "upi" (never "cash").',
     '- Keep note clean and readable summarizing what happened (e.g., "Father gave me for food", "Petrol", "Gave to sister").',

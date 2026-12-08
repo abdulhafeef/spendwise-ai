@@ -9,6 +9,12 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
     description:
       'Monthly allowance, stipend, and campus living budget in INR with savings kept outside expense limits.',
     defaultIncome: 18000,
+    wallets: [
+      {
+        name: 'Cash in Hand',
+        type: 'cash',
+      },
+    ],
     categories: [
       {
         id: 'stu-allowance',
@@ -114,8 +120,22 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
     persona: 'employee',
     label: 'Employee',
     description:
-      'Salaried monthly budget in INR covering housing, utilities, groceries, and lifestyle with surplus kept separate from expenses.',
+      'Salaried monthly budget in INR covering salary & savings accounts, rent, bills, EMIs, groceries, and insurance.',
     defaultIncome: 85000,
+    wallets: [
+      {
+        name: 'Salary Account',
+        type: 'bank',
+      },
+      {
+        name: 'Savings Account',
+        type: 'bank',
+      },
+      {
+        name: 'Cash in Hand',
+        type: 'cash',
+      },
+    ],
     categories: [
       {
         id: 'emp-salary',
@@ -125,9 +145,21 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
       },
       {
         id: 'emp-bonus',
-        name: 'Bonus & Reimbursements',
+        name: 'Bonus & Incentives',
         kind: 'income',
         color: '#0d9488',
+      },
+      {
+        id: 'emp-reimbursements',
+        name: 'Reimbursements',
+        kind: 'income',
+        color: '#16a34a',
+      },
+      {
+        id: 'emp-side-income',
+        name: 'Side Income',
+        kind: 'income',
+        color: '#0284c7',
       },
       {
         id: 'emp-other-income',
@@ -137,7 +169,7 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
       },
       {
         id: 'emp-rent',
-        name: 'Rent & Housing',
+        name: 'House Rent / PG',
         kind: 'expense',
         color: '#2563eb',
       },
@@ -149,7 +181,7 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
       },
       {
         id: 'emp-utilities',
-        name: 'Utilities & Internet',
+        name: 'Bills & Utilities',
         kind: 'expense',
         color: '#0284c7',
       },
@@ -160,14 +192,20 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
         color: '#7c3aed',
       },
       {
+        id: 'emp-emi',
+        name: 'EMI & Loans',
+        kind: 'expense',
+        color: '#b45309',
+      },
+      {
         id: 'emp-health',
-        name: 'Healthcare & Fitness',
+        name: 'Health & Insurance',
         kind: 'expense',
         color: '#dc2626',
       },
       {
-        id: 'emp-lifestyle',
-        name: 'Shopping & Leisure',
+        id: 'emp-shopping',
+        name: 'Shopping & Personal',
         kind: 'expense',
         color: '#db2777',
       },
@@ -180,33 +218,38 @@ export const PERSONA_PRESETS: Record<UserPersona, PersonaConfig> = {
     ],
     budgets: [
       {
-        categoryName: 'Rent & Housing',
-        limitAmount: 24000,
+        categoryName: 'House Rent / PG',
+        limitAmount: 22000,
         monthStart: DEFAULT_MONTH_START,
       },
       {
         categoryName: 'Groceries & Dining',
-        limitAmount: 12000,
+        limitAmount: 10000,
         monthStart: DEFAULT_MONTH_START,
       },
       {
-        categoryName: 'Utilities & Internet',
-        limitAmount: 4500,
+        categoryName: 'Bills & Utilities',
+        limitAmount: 4000,
         monthStart: DEFAULT_MONTH_START,
       },
       {
         categoryName: 'Commute & Fuel',
-        limitAmount: 5500,
+        limitAmount: 4500,
         monthStart: DEFAULT_MONTH_START,
       },
       {
-        categoryName: 'Healthcare & Fitness',
-        limitAmount: 3500,
+        categoryName: 'EMI & Loans',
+        limitAmount: 12000,
         monthStart: DEFAULT_MONTH_START,
       },
       {
-        categoryName: 'Shopping & Leisure',
-        limitAmount: 6000,
+        categoryName: 'Health & Insurance',
+        limitAmount: 3000,
+        monthStart: DEFAULT_MONTH_START,
+      },
+      {
+        categoryName: 'Shopping & Personal',
+        limitAmount: 5000,
         monthStart: DEFAULT_MONTH_START,
       },
     ],

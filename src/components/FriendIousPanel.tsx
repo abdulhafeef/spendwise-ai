@@ -191,39 +191,39 @@ export function FriendIousPanel({
     <div className="min-w-0 max-w-full space-y-5">
       {/* Summary Header */}
       <section className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+        <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5 dark:border-emerald-500/20 dark:bg-[#111114]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-400">
             Owed to Me (Pending)
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-emerald-900">
+          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-emerald-900 dark:text-emerald-400">
             {formatCurrency(owedToMeTotal, currency)}
           </p>
-          <p className="mt-1 text-xs text-emerald-800/80">
+          <p className="mt-1 text-xs text-emerald-800/80 dark:text-zinc-400">
             {owedToMeCount} pending {owedToMeCount === 1 ? 'IOU' : 'IOUs'} to
             collect
           </p>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">
+        <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5 dark:border-amber-500/20 dark:bg-[#111114]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-400">
             I Owe (Pending)
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-red-700">
+          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-red-700 dark:text-rose-400">
             {formatCurrency(iOweTotal, currency)}
           </p>
-          <p className="mt-1 text-xs text-amber-900/80">
+          <p className="mt-1 text-xs text-amber-900/80 dark:text-zinc-400">
             {iOweCount} pending {iOweCount === 1 ? 'IOU' : 'IOUs'} to pay back
           </p>
         </div>
       </section>
 
       {/* Toolbar & Add Form */}
-      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div
             role="group"
             aria-label="Filter IOUs by status"
-            className="inline-flex w-full max-w-full rounded-lg border border-slate-200 bg-slate-100 p-1 sm:w-auto"
+            className="inline-flex w-full max-w-full rounded-lg border border-slate-200 bg-slate-100 p-1 sm:w-auto dark:border-zinc-800 dark:bg-[#18181B]"
           >
             <button
               type="button"
@@ -231,8 +231,8 @@ export function FriendIousPanel({
               onClick={() => setStatusFilter('pending')}
               className={`min-h-[44px] flex-1 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors sm:flex-none sm:text-sm ${
                 statusFilter === 'pending'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:text-slate-950'
+                  ? 'bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
+                  : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
               }`}
             >
               Pending ({pendingIous.length})
@@ -243,8 +243,8 @@ export function FriendIousPanel({
               onClick={() => setStatusFilter('settled')}
               className={`min-h-[44px] flex-1 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors sm:flex-none sm:text-sm ${
                 statusFilter === 'settled'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:text-slate-950'
+                  ? 'bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
+                  : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
               }`}
             >
               Settled ({settledIous.length})
@@ -258,7 +258,7 @@ export function FriendIousPanel({
                 setAddError(null);
                 setShowAddForm(true);
               }}
-              className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:w-auto sm:text-sm"
+              className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:w-auto sm:text-sm dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
             >
               <Plus aria-hidden="true" className="h-4 w-4" />
               <span>Add Friend IOU</span>
@@ -269,10 +269,10 @@ export function FriendIousPanel({
         {showAddForm && (
           <form
             onSubmit={handleCreateIou}
-            className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+            className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/[0.06] dark:bg-[#18181B]"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-zinc-300">
                 New Friend IOU
               </p>
               <button
@@ -283,7 +283,7 @@ export function FriendIousPanel({
                   setAddError(null);
                 }}
                 aria-label="Close Add IOU form"
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -293,7 +293,7 @@ export function FriendIousPanel({
               <div>
                 <label
                   htmlFor="iou-friend-name"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                 >
                   Friend Name
                 </label>
@@ -306,21 +306,21 @@ export function FriendIousPanel({
                   value={friendName}
                   onChange={(event) => setFriendName(event.target.value)}
                   placeholder="e.g. Rohan, Priya"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="iou-amount"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                 >
                   Amount (₹)
                 </label>
                 <div className="relative mt-1">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                    className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                   >
                     ₹
                   </span>
@@ -335,19 +335,19 @@ export function FriendIousPanel({
                     value={amount}
                     onChange={(event) => setAmount(event.target.value)}
                     placeholder="250"
-                    className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold tabular-nums text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                    className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold tabular-nums text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                   />
                 </div>
               </div>
 
               <div>
-                <span className="block text-xs font-semibold text-slate-700">
+                <span className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
                   Type
                 </span>
                 <div
                   role="group"
                   aria-label="IOU direction"
-                  className="mt-1 grid grid-cols-2 rounded-lg border border-slate-300 bg-white p-1"
+                  className="mt-1 grid grid-cols-2 rounded-lg border border-slate-300 bg-white p-1 dark:border-zinc-800 dark:bg-[#18181B]"
                 >
                   <button
                     type="button"
@@ -356,8 +356,8 @@ export function FriendIousPanel({
                     onClick={() => setDirection('owed_to_me')}
                     className={`min-h-[38px] rounded-md px-2 py-1 text-xs font-semibold transition-colors ${
                       direction === 'owed_to_me'
-                        ? 'bg-emerald-700 text-white'
-                        : 'text-slate-700 hover:bg-slate-100'
+                        ? 'bg-emerald-700 text-white dark:border dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                     }`}
                   >
                     They owe me
@@ -369,8 +369,8 @@ export function FriendIousPanel({
                     onClick={() => setDirection('i_owe')}
                     className={`min-h-[38px] rounded-md px-2 py-1 text-xs font-semibold transition-colors ${
                       direction === 'i_owe'
-                        ? 'bg-amber-700 text-white'
-                        : 'text-slate-700 hover:bg-slate-100'
+                        ? 'bg-amber-700 text-white dark:border dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                     }`}
                   >
                     I owe them
@@ -381,7 +381,7 @@ export function FriendIousPanel({
               <div>
                 <label
                   htmlFor="iou-note"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                 >
                   Note (optional)
                 </label>
@@ -393,13 +393,13 @@ export function FriendIousPanel({
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                   placeholder="e.g. Lunch split, Cab share"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                 />
               </div>
             </div>
 
             {addError && (
-              <p role="alert" className="text-xs font-medium text-red-700">
+              <p role="alert" className="text-xs font-medium text-red-700 dark:text-rose-400">
                 {addError}
               </p>
             )}
@@ -412,14 +412,14 @@ export function FriendIousPanel({
                   setShowAddForm(false);
                   setAddError(null);
                 }}
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto"
+                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isAdding}
-                className="min-h-[44px] w-full rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400 sm:w-auto"
+                className="min-h-[44px] w-full rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400 sm:w-auto dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
               >
                 {isAdding ? 'Saving...' : 'Save IOU'}
               </button>
@@ -430,17 +430,17 @@ export function FriendIousPanel({
 
       {/* IOU List */}
       {visibleIous.length === 0 ? (
-        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-[#111114]">
           <Users
             aria-hidden="true"
-            className="mx-auto h-8 w-8 text-slate-400"
+            className="mx-auto h-8 w-8 text-slate-400 dark:text-zinc-500"
           />
-          <h3 className="mt-3 text-base font-semibold text-slate-950">
+          <h3 className="mt-3 text-base font-semibold text-slate-950 dark:text-white">
             {statusFilter === 'pending'
               ? 'No pending Friend IOUs'
               : 'No settled Friend IOUs yet'}
           </h3>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-zinc-400">
             {statusFilter === 'pending'
               ? 'Keep track of split lunches, cab shares, or borrowed cash with friends here.'
               : 'Settled IOUs appear here once marked settled and linked to a wallet.'}
@@ -457,30 +457,30 @@ export function FriendIousPanel({
             return (
               <article
                 key={iou.id}
-                className="flex min-w-0 max-w-full flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"
+                className="flex min-w-0 max-w-full flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111114]"
               >
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="max-w-full truncate text-sm font-semibold text-slate-950">
+                      <h3 className="max-w-full truncate text-sm font-semibold text-slate-950 dark:text-white">
                         {iou.friend_name}
                       </h3>
                       <span
                         className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                           isOwedToMe
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                            : 'border-amber-200 bg-amber-50 text-amber-800'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400'
+                            : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400'
                         }`}
                       >
                         {isOwedToMe ? 'They owe me' : 'I owe them'}
                       </span>
                     </div>
                     {iou.note && (
-                      <p className="mt-1 break-words text-xs text-slate-700">
+                      <p className="mt-1 break-words text-xs text-slate-700 dark:text-zinc-300">
                         {iou.note}
                       </p>
                     )}
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
                       {iou.status === 'settled'
                         ? `Settled via ${iou.settled_wallet_name ?? 'Wallet'}${
                             settledDate ? ` · ${formatDateLabel(settledDate)}` : ''
@@ -491,20 +491,22 @@ export function FriendIousPanel({
 
                   <span
                     className={`shrink-0 font-mono text-base font-bold tabular-nums ${
-                      isOwedToMe ? 'text-emerald-700' : 'text-red-700'
+                      isOwedToMe
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-red-700 dark:text-rose-400'
                     }`}
                   >
                     {formatCurrency(iou.amount, currency)}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/[0.08]">
                   {iou.status === 'pending' && (
                     <button
                       type="button"
                       disabled={isDeletingIou || wallets.length === 0}
                       onClick={() => openSettleModal(iou)}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 sm:flex-none"
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 sm:flex-none dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                     >
                       <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
                       <span>Mark Settled</span>
@@ -515,7 +517,7 @@ export function FriendIousPanel({
                     disabled={isDeletingIou}
                     onClick={() => requestDeleteIou(iou)}
                     aria-label={`Delete IOU with ${iou.friend_name}`}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                   >
                     <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                     <span>Delete</span>
@@ -533,7 +535,7 @@ export function FriendIousPanel({
           role="dialog"
           aria-modal="true"
           aria-labelledby="settle-iou-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
           onClick={() => {
             if (!isSettling) {
               setSettlingIou(null);
@@ -541,13 +543,13 @@ export function FriendIousPanel({
           }}
         >
           <div
-            className="max-h-[90dvh] w-full max-w-full overflow-y-auto overflow-x-hidden rounded-t-2xl border border-slate-200 bg-white p-5 pb-6 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6"
+            className="max-h-[90dvh] w-full max-w-full overflow-y-auto overflow-x-hidden rounded-t-2xl border border-slate-200 bg-white p-5 pb-6 text-slate-900 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6 dark:border-white/[0.08] dark:bg-[#111114] dark:text-zinc-100"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-white/[0.08]">
               <h2
                 id="settle-iou-title"
-                className="text-base font-semibold text-slate-950"
+                className="text-base font-semibold text-slate-950 dark:text-white"
               >
                 Settle Friend IOU
               </h2>
@@ -556,21 +558,21 @@ export function FriendIousPanel({
                 disabled={isSettling}
                 onClick={() => setSettlingIou(null)}
                 aria-label="Close settle modal"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleConfirmSettle} className="mt-4 space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
-                <p className="font-semibold text-slate-950">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm dark:border-white/[0.06] dark:bg-[#18181B]">
+                <p className="font-semibold text-slate-950 dark:text-white">
                   {settlingIou.friend_name} ·{' '}
                   <span className="font-mono tabular-nums">
                     {formatCurrency(settlingIou.amount, currency)}
                   </span>
                 </p>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-slate-600 dark:text-zinc-300">
                   {settlingIou.direction === 'owed_to_me'
                     ? `Choose which wallet received ${formatCurrency(
                         settlingIou.amount,
@@ -586,7 +588,7 @@ export function FriendIousPanel({
               <div>
                 <label
                   htmlFor="settle-iou-wallet"
-                  className="block text-sm font-medium text-slate-900"
+                  className="block text-sm font-medium text-slate-900 dark:text-zinc-200"
                 >
                   Wallet Used for Settlement
                 </label>
@@ -596,10 +598,14 @@ export function FriendIousPanel({
                   disabled={isSettling || wallets.length === 0}
                   value={settleWalletId}
                   onChange={(event) => setSettleWalletId(event.target.value)}
-                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                 >
                   {wallets.map((wallet) => (
-                    <option key={wallet.id} value={wallet.id}>
+                    <option
+                      key={wallet.id}
+                      value={wallet.id}
+                      className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                    >
                       {wallet.name} ({formatCurrency(wallet.balance, currency)})
                     </option>
                   ))}
@@ -607,7 +613,7 @@ export function FriendIousPanel({
               </div>
 
               {settleError && (
-                <p role="alert" className="text-xs font-medium text-red-700">
+                <p role="alert" className="text-xs font-medium text-red-700 dark:text-rose-400">
                   {settleError}
                 </p>
               )}
@@ -617,14 +623,14 @@ export function FriendIousPanel({
                   type="button"
                   disabled={isSettling}
                   onClick={() => setSettlingIou(null)}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto"
+                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSettling || wallets.length === 0}
-                  className="min-h-[44px] w-full rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:bg-slate-400 sm:w-auto"
+                  className="min-h-[44px] w-full rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:bg-slate-400 sm:w-auto dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                 >
                   {isSettling ? 'Settling...' : 'Confirm & Update Wallet'}
                 </button>

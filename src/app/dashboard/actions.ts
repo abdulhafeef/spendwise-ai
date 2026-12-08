@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getCurrentMonthStart, getTodayDateString } from '@/lib/format';
+import { PERSONA_PRESETS } from '@/lib/persona-presets';
 import { createClient } from '@/lib/supabase/server';
 import {
   PAYMENT_METHODS,
@@ -11,6 +12,7 @@ import {
   type IouDirection,
   type PaymentMethod,
   type TransactionType,
+  type UserPersona,
   type WalletType,
 } from '@/types/finance';
 
@@ -1825,4 +1827,149 @@ export async function deleteIou(iouId: string): Promise<ActionResult> {
 
   revalidatePath('/dashboard');
   return { ok: true };
+}
+
+export interface SwitchAccountModeInput {
+  persona: UserPersona;
+  addMissingPresets: boolean;
+}
+
+export interface SwitchAccountModeResult extends ActionResult {
+  addedCategories?: number;
+  addedWallets?: number;
+}
+
+export async function switchAccountMode(
+  input: SwitchAccountModeInput,
+): Promise<SwitchAccountModeResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to switch account mode.' };
+  }
+
+  if (input.persona !== 'student' && input.persona !== 'employee') {
+    return { ok: false, error: 'Please select a valid account mode.' };
+  }
+
+  const { supabase, user } = auth;
+  const { error: profileError } = await supabase
+    .from('profiles')
+    .update({ persona: input.persona })
+    .eq('id', user.id);
+
+  if (profileError) {
+    return {
+      ok: false,
+      error: `Could not update account mode: ${profileError.message}`,
+    };
+  }
+
+  let addedCategories = 0;
+  let addedWallets = 0;
+
+  if (input.addMissingPresets) {
+    const preset = PERSONA_PRESETS[input.persona];
+
+    const [
+      { data: existingCategories, error: catFetchError },
+      { data: existingWallets, error: walletFetchError },
+    ] = await Promise.all([
+      supabase
+        .from('categories')
+        .select('name, kind')
+        .eq('user_id', user.id),
+      supabase
+        .from('wallets')
+        .select('name')
+        .eq('user_id', user.id),
+    ]);
+
+    if (catFetchError) {
+      return {
+        ok: false,
+        error: `Account mode updated, but could not verify categories: ${catFetchError.message}`,
+      };
+    }
+
+    if (walletFetchError) {
+      return {
+        ok: false,
+        error: `Account mode updated, but could not verify wallets: ${walletFetchError.message}`,
+      };
+    }
+
+    const existingCategoryKeys = new Set(
+      (existingCategories ?? []).map(
+        (cat) => `${cat.kind}:${String(cat.name).trim().toLowerCase()}`,
+      ),
+    );
+    const missingCategories = preset.categories
+      .filter(
+        (cat) =>
+          !existingCategoryKeys.has(
+            `${cat.kind}:${cat.name.trim().toLowerCase()}`,
+          ),
+      )
+      .map((cat) => ({
+        user_id: user.id,
+        name: cat.name,
+        kind: cat.kind,
+        color: cat.color,
+      }));
+
+    if (missingCategories.length > 0) {
+      const { error: insertCatError } = await supabase
+        .from('categories')
+        .upsert(missingCategories, {
+          onConflict: 'user_id,name,kind',
+          ignoreDuplicates: true,
+        });
+
+      if (insertCatError) {
+        return {
+          ok: false,
+          error: `Could not add preset categories: ${insertCatError.message}`,
+        };
+      }
+      addedCategories = missingCategories.length;
+    }
+
+    const existingWalletNames = new Set(
+      (existingWallets ?? []).map((w) => String(w.name).trim().toLowerCase()),
+    );
+    const missingWallets = preset.wallets
+      .filter(
+        (wallet) => !existingWalletNames.has(wallet.name.trim().toLowerCase()),
+      )
+      .map((wallet) => ({
+        user_id: user.id,
+        name: wallet.name,
+        type: wallet.type,
+        balance: 0,
+      }));
+
+    if (missingWallets.length > 0) {
+      const { error: insertWalletError } = await supabase
+        .from('wallets')
+        .upsert(missingWallets, {
+          onConflict: 'user_id,name',
+          ignoreDuplicates: true,
+        });
+
+      if (insertWalletError) {
+        return {
+          ok: false,
+          error: `Could not add preset wallets: ${insertWalletError.message}`,
+        };
+      }
+      addedWallets = missingWallets.length;
+    }
+  }
+
+  revalidatePath('/dashboard');
+  return {
+    ok: true,
+    addedCategories,
+    addedWallets,
+  };
 }

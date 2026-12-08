@@ -133,9 +133,15 @@ export async function POST(request: Request) {
   const question =
     typeof body.question === 'string' ? body.question.trim() : '';
 
+  const isEmployee = snapshot.persona === 'employee';
+  const personaCoachingFocus = isEmployee
+    ? 'User mode is Employee (salaried professional): prioritize fixed bills, rent, EMIs, emergency fund runway, reimbursements, and pacing salary cleanly to month-end.'
+    : 'User mode is Student: prioritize allowance/stipend pacing, hostel/mess/commute limits, and modest student savings goals.';
+
   if (question.length > 0) {
     const prompt = [
-      'You are SpendWise AI, a plain-English personal finance coach for an Indian user using INR (₹).',
+      `You are SpendWise AI, a plain-English personal finance coach for an Indian ${isEmployee ? 'salaried employee' : 'student'} using INR (₹).`,
+      personaCoachingFocus,
       'Answer the user question strictly using the numbers in the JSON financial snapshot below.',
       'Be concise (2 to 4 sentences), helpful, and cite exact INR (₹) amounts from the snapshot.',
       'Return strictly valid JSON: {"answer": string}.',
@@ -170,7 +176,8 @@ export async function POST(request: Request) {
   }
 
   const prompt = [
-    'You are SpendWise AI, a calm, concise fintech coach for an Indian user using INR (₹).',
+    `You are SpendWise AI, a calm, concise fintech coach for an Indian ${isEmployee ? 'salaried employee' : 'student'} using INR (₹).`,
+    personaCoachingFocus,
     'Return at most 3 non-repetitive coaching cards grounded strictly in the JSON snapshot below.',
     'Rules: short title (2-4 words), short badge (e.g. "On Track", "Tight Pace", "Watch Spend", "Goal Tip"), 1 key metric (e.g. "₹250/day", "14 days", "67%"), and 1 plain-English sentence under 18 words for message.',
     'Return strictly valid JSON: {"cards": [{"title": string, "badge": string, "metric": string, "message": string, "tone": "positive" | "warning" | "tip"}]}.',

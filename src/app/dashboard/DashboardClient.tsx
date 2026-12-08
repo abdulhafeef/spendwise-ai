@@ -48,6 +48,7 @@ import {
   SavingsReturnToast,
   type SavingsReturnTarget,
 } from '@/components/SavingsReturnModal';
+import { SwitchAccountModeModal } from '@/components/SwitchAccountModeModal';
 import { formatCurrency, formatDateLabel } from '@/lib/format';
 import {
   getNewlyUnlockedMilestone,
@@ -101,21 +102,24 @@ function getBudgetStatusStyles(percentage: number) {
   if (percentage >= 100) {
     return {
       barClass: 'bg-red-600',
-      badgeClass: 'border-red-200 bg-red-50 text-red-700',
-      textClass: 'text-red-700',
+      badgeClass:
+        'border-red-200 bg-red-50 text-red-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400',
+      textClass: 'text-red-700 dark:text-rose-400',
     };
   }
   if (percentage >= 80) {
     return {
       barClass: 'bg-amber-500',
-      badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
-      textClass: 'text-amber-700',
+      badgeClass:
+        'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400',
+      textClass: 'text-amber-700 dark:text-amber-400',
     };
   }
   return {
-    barClass: 'bg-indigo-600',
-    badgeClass: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-    textClass: 'text-indigo-700',
+    barClass: 'bg-indigo-600 dark:bg-zinc-200',
+    badgeClass:
+      'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200',
+    textClass: 'text-indigo-700 dark:text-zinc-200',
   };
 }
 
@@ -201,13 +205,33 @@ function computeBudgetProgress(
 function WalletTypeIcon({ type }: { type: WalletType }) {
   switch (type) {
     case 'cash':
-      return <Banknote aria-hidden="true" className="h-4 w-4 text-emerald-700" />;
+      return (
+        <Banknote
+          aria-hidden="true"
+          className="h-4 w-4 text-emerald-700 dark:text-emerald-400"
+        />
+      );
     case 'bank':
-      return <Landmark aria-hidden="true" className="h-4 w-4 text-indigo-700" />;
+      return (
+        <Landmark
+          aria-hidden="true"
+          className="h-4 w-4 text-indigo-700 dark:text-zinc-200"
+        />
+      );
     case 'upi':
-      return <Smartphone aria-hidden="true" className="h-4 w-4 text-sky-700" />;
+      return (
+        <Smartphone
+          aria-hidden="true"
+          className="h-4 w-4 text-sky-700 dark:text-zinc-300"
+        />
+      );
     case 'other':
-      return <Wallet aria-hidden="true" className="h-4 w-4 text-slate-700" />;
+      return (
+        <Wallet
+          aria-hidden="true"
+          className="h-4 w-4 text-slate-700 dark:text-zinc-400"
+        />
+      );
   }
 }
 
@@ -405,6 +429,7 @@ function OverviewSection({
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
       <QuickAddBar
+        persona={profile.persona}
         wallets={wallets}
         categories={categories}
         currency={profile.currency}
@@ -412,18 +437,18 @@ function OverviewSection({
         onEditParsed={onEditQuickAdd}
       />
 
-      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-slate-950">
+              <h2 className="text-base font-semibold text-slate-950 dark:text-zinc-50">
                 {personaMeta.label} Account Overview
               </h2>
-              <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+              <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300">
                 {profile.currency} (₹)
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
               Track real wallet balances, monthly inflow/outflow, and savings
               goals.
             </p>
@@ -431,7 +456,7 @@ function OverviewSection({
           <button
             type="button"
             onClick={onQuickAdd}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:text-sm"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:text-sm dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
           >
             <Plus aria-hidden="true" className="h-4 w-4" />
             <span>Add Transaction</span>
@@ -443,80 +468,82 @@ function OverviewSection({
         aria-label="Key metrics"
         className="grid min-w-0 max-w-full gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
             Total Available Balance
           </p>
           <p
             className={`mt-2 font-mono text-2xl font-bold ${
-              totalWalletBalance < 0 ? 'text-red-700' : 'text-slate-950'
+              totalWalletBalance < 0
+                ? 'text-red-700 dark:text-rose-400'
+                : 'text-slate-950 dark:text-zinc-50'
             }`}
           >
             {formatCurrency(totalWalletBalance, profile.currency)}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
             Across {wallets.length}{' '}
             {wallets.length === 1 ? 'wallet' : 'wallets'}
           </p>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
             Money Received (This Month)
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
+          <p className="mt-2 font-mono text-2xl font-bold text-emerald-700 dark:text-emerald-400">
             {formatCurrency(recordedIncome, profile.currency)}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
             {incomeCount} income {incomeCount === 1 ? 'entry' : 'entries'} this
             month
           </p>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
             Recorded Expenses (This Month)
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-950">
+          <p className="mt-2 font-mono text-2xl font-bold text-slate-950 dark:text-zinc-50">
             {formatCurrency(recordedExpenses, profile.currency)}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
             {expenseCount} {expenseCount === 1 ? 'entry' : 'entries'} · Spending
             limit: {formatCurrency(totalBudget, profile.currency)}
           </p>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
               Saved in Goals
             </p>
             <button
               type="button"
               onClick={onOpenGoals}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900 dark:text-zinc-300 dark:hover:text-white"
             >
               <span>Goals</span>
               <ArrowRight aria-hidden="true" className="h-3 w-3" />
             </button>
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold text-indigo-700">
+          <p className="mt-2 font-mono text-2xl font-bold text-indigo-700 dark:text-zinc-100">
             {formatCurrency(totalSavedInGoals, profile.currency)}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
             Across {goals.length} active{' '}
             {goals.length === 1 ? 'goal' : 'goals'}
           </p>
         </div>
       </section>
 
-      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-slate-950">
+            <h3 className="text-sm font-semibold text-slate-950 dark:text-zinc-50">
               Wallets &amp; Accounts
             </h3>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
               Transactions and goal savings automatically update wallet
               balances.
             </p>
@@ -529,7 +556,7 @@ function OverviewSection({
                 setAddWalletError(null);
                 setShowAddWallet(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100 dark:hover:bg-zinc-800"
             >
               <Plus aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Add Wallet</span>
@@ -540,13 +567,13 @@ function OverviewSection({
         {showAddWallet && (
           <form
             onSubmit={handleCreateWallet}
-            className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+            className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/[0.06] dark:bg-[#18181B]"
           >
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label
                   htmlFor="wallet-name"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                 >
                   Wallet Name
                 </label>
@@ -559,14 +586,14 @@ function OverviewSection({
                   value={newWalletName}
                   onChange={(event) => setNewWalletName(event.target.value)}
                   placeholder="e.g. HDFC Bank, UPI Lite"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="wallet-type"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                 >
                   Account Type
                 </label>
@@ -577,10 +604,14 @@ function OverviewSection({
                   onChange={(event) =>
                     setNewWalletType(event.target.value as WalletType)
                   }
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                 >
                   {WALLET_TYPES.map((type) => (
-                    <option key={type} value={type}>
+                    <option
+                      key={type}
+                      value={type}
+                      className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                    >
                       {WALLET_TYPE_LABELS[type]}
                     </option>
                   ))}
@@ -590,14 +621,14 @@ function OverviewSection({
               <div>
                 <label
                   htmlFor="wallet-balance"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                 >
                   Current Balance (₹)
                 </label>
                 <div className="relative mt-1">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                    className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                   >
                     ₹
                   </span>
@@ -613,14 +644,14 @@ function OverviewSection({
                     onChange={(event) =>
                       setNewWalletBalance(event.target.value)
                     }
-                    className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                    className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                   />
                 </div>
               </div>
             </div>
 
             {addWalletError && (
-              <p role="alert" className="text-xs font-medium text-red-700">
+              <p role="alert" className="text-xs font-medium text-red-700 dark:text-rose-400">
                 {addWalletError}
               </p>
             )}
@@ -633,14 +664,14 @@ function OverviewSection({
                   setShowAddWallet(false);
                   setAddWalletError(null);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isAddingWallet}
-                className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400"
+                className="min-h-[38px] rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
               >
                 {isAddingWallet ? 'Saving...' : 'Save Wallet'}
               </button>
@@ -655,18 +686,18 @@ function OverviewSection({
             return (
               <div
                 key={wallet.id}
-                className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-[#18181B]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white dark:border-zinc-800 dark:bg-[#111114]">
                       <WalletTypeIcon type={wallet.type} />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-950">
+                      <p className="truncate text-sm font-semibold text-slate-950 dark:text-zinc-50">
                         {wallet.name}
                       </p>
-                      <p className="text-[11px] font-medium text-slate-600">
+                      <p className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">
                         {WALLET_TYPE_LABELS[wallet.type]}
                       </p>
                     </div>
@@ -678,7 +709,7 @@ function OverviewSection({
                         type="button"
                         onClick={() => startEditingWallet(wallet)}
                         aria-label={`Edit ${wallet.name} balance`}
-                        className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950"
+                        className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
                       >
                         <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                       </button>
@@ -688,7 +719,7 @@ function OverviewSection({
                           disabled={isDeletingWallet}
                           onClick={() => requestDeleteWallet(wallet)}
                           aria-label={`Delete ${wallet.name}`}
-                          className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                          className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-400 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                         >
                           <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                         </button>
@@ -707,7 +738,7 @@ function OverviewSection({
                     <div className="relative">
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                        className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                       >
                         ₹
                       </span>
@@ -722,13 +753,13 @@ function OverviewSection({
                         onChange={(event) =>
                           setWalletBalanceInput(event.target.value)
                         }
-                        className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-3 pl-7 font-mono text-sm font-bold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                        className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-3 pl-7 font-mono text-sm font-bold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                       />
                     </div>
                     {walletEditError && (
                       <p
                         role="alert"
-                        className="text-xs font-medium text-red-700"
+                        className="text-xs font-medium text-red-700 dark:text-rose-400"
                       >
                         {walletEditError}
                       </p>
@@ -737,7 +768,7 @@ function OverviewSection({
                       <button
                         type="submit"
                         disabled={isSavingWallet}
-                        className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400"
+                        className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                       >
                         <Check aria-hidden="true" className="h-3.5 w-3.5" />
                         <span>{isSavingWallet ? 'Saving...' : 'Save'}</span>
@@ -749,7 +780,7 @@ function OverviewSection({
                           setEditingWalletId(null);
                           setWalletEditError(null);
                         }}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                       >
                         <X aria-hidden="true" className="h-3.5 w-3.5" />
                         <span>Cancel</span>
@@ -759,7 +790,9 @@ function OverviewSection({
                 ) : (
                   <p
                     className={`mt-3 font-mono text-lg font-bold ${
-                      wallet.balance < 0 ? 'text-red-700' : 'text-slate-950'
+                      wallet.balance < 0
+                        ? 'text-red-700 dark:text-rose-400'
+                        : 'text-slate-950 dark:text-zinc-50'
                     }`}
                   >
                     {formatCurrency(wallet.balance, profile.currency)}
@@ -772,16 +805,16 @@ function OverviewSection({
       </section>
 
       <section className="grid min-w-0 max-w-full gap-6 lg:grid-cols-2">
-        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-950">
+            <h3 className="text-sm font-semibold text-slate-950 dark:text-zinc-50">
               Saved Categories
             </h3>
             {!showAddCategory && (
               <button
                 type="button"
                 onClick={() => setShowAddCategory(true)}
-                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white"
               >
                 <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Add Category</span>
@@ -801,14 +834,14 @@ function OverviewSection({
 
           <div className="mt-4 space-y-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                 Income ({incomeCategories.length})
               </p>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {incomeCategories.map((category) => (
                   <li
                     key={category.id}
-                    className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"
+                    className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200"
                   >
                     <span
                       aria-hidden="true"
@@ -822,14 +855,14 @@ function OverviewSection({
             </div>
 
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                 Expenses ({expenseCategories.length})
               </p>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {expenseCategories.map((category) => (
                   <li
                     key={category.id}
-                    className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"
+                    className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200"
                   >
                     <span
                       aria-hidden="true"
@@ -844,16 +877,16 @@ function OverviewSection({
           </div>
         </div>
 
-        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-950">
+            <h3 className="text-sm font-semibold text-slate-950 dark:text-zinc-50">
               Recent Activity
             </h3>
             {transactions.length > 0 && (
               <button
                 type="button"
                 onClick={() => onNavigate('transactions')}
-                className="shrink-0 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
+                className="shrink-0 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white"
               >
                 View all ({transactions.length})
               </button>
@@ -861,22 +894,22 @@ function OverviewSection({
           </div>
 
           {recentTransactions.length === 0 ? (
-            <div className="mt-4 flex flex-col items-start justify-between gap-4 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4">
-              <p className="text-sm text-slate-600">
+            <div className="mt-4 flex flex-col items-start justify-between gap-4 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-[#18181B]">
+              <p className="text-sm text-slate-600 dark:text-zinc-300">
                 No transactions have been recorded this month. Add your first
                 income or expense entry to track wallet balances and spending.
               </p>
               <button
                 type="button"
                 onClick={onQuickAdd}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
                 <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Add Transaction</span>
               </button>
             </div>
           ) : (
-            <ul className="mt-4 divide-y divide-slate-200">
+            <ul className="mt-4 divide-y divide-slate-200 dark:divide-white/[0.08]">
               {recentTransactions.map((tx) => {
                 const isIncome = tx.kind === 'income';
                 const isTransfer = tx.kind === 'transfer';
@@ -898,7 +931,7 @@ function OverviewSection({
                       />
                       <div className="min-w-0">
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                          <p className="max-w-full truncate text-sm font-semibold text-slate-950">
+                          <p className="max-w-full truncate text-sm font-semibold text-slate-950 dark:text-zinc-50">
                             {isTransfer
                               ? transferRoute
                               : isOtherWithNote
@@ -906,12 +939,12 @@ function OverviewSection({
                                 : tx.category_name}
                           </p>
                           {isTransfer && (
-                            <span className="shrink-0 rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
+                            <span className="shrink-0 rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-300">
                               Transfer
                             </span>
                           )}
                         </div>
-                        <p className="truncate text-xs text-slate-600">
+                        <p className="truncate text-xs text-slate-600 dark:text-zinc-400">
                           {!isTransfer && tx.wallet_name
                             ? `${tx.wallet_name} · `
                             : ''}
@@ -926,10 +959,10 @@ function OverviewSection({
                     <span
                       className={`shrink-0 font-mono text-sm font-bold tabular-nums ${
                         isTransfer
-                          ? 'text-slate-800'
+                          ? 'text-slate-800 dark:text-zinc-200'
                           : isIncome
-                            ? 'text-emerald-700'
-                            : 'text-red-700'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-red-700 dark:text-rose-400'
                       }`}
                     >
                       {isTransfer ? '' : isIncome ? '+' : '-'}
@@ -944,26 +977,26 @@ function OverviewSection({
       </section>
 
       {primaryGoal && (
-        <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-semibold text-slate-950">
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-zinc-50">
                   Savings Goal Milestones · {primaryGoal.name}
                 </h3>
-                <span className="font-mono text-xs font-semibold text-indigo-700">
+                <span className="font-mono text-xs font-semibold text-indigo-700 dark:text-zinc-100">
                   {formatCurrency(primaryGoal.saved_amount, profile.currency)}{' '}
                   / {formatCurrency(primaryGoal.target_amount, profile.currency)}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-600">
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
                 Celebrate steady progress along your active savings target.
               </p>
             </div>
             <button
               type="button"
               onClick={onOpenGoals}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900 dark:text-zinc-300 dark:hover:text-white"
             >
               <span>All Goals ({goals.length})</span>
               <ArrowRight aria-hidden="true" className="h-3 w-3" />
@@ -1168,7 +1201,7 @@ function TransactionsSection({
       <div
         role="tablist"
         aria-label="Transactions and Friend IOUs"
-        className="inline-flex w-full max-w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto"
+        className="inline-flex w-full max-w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto dark:border-white/[0.08] dark:bg-[#111114]"
       >
         <button
           type="button"
@@ -1177,8 +1210,8 @@ function TransactionsSection({
           onClick={() => onSubTabChange('transactions')}
           className={`min-h-[44px] min-w-0 flex-1 rounded-lg px-3 py-2 text-center text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm ${
             activeSubTab === 'transactions'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-700 hover:text-slate-950'
+              ? 'bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
+              : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
           }`}
         >
           Transactions ({transactions.length})
@@ -1190,8 +1223,8 @@ function TransactionsSection({
           onClick={() => onSubTabChange('ious')}
           className={`min-h-[44px] min-w-0 flex-1 rounded-lg px-3 py-2 text-center text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm ${
             activeSubTab === 'ious'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-700 hover:text-slate-950'
+              ? 'bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
+              : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
           }`}
         >
           Friend IOUs ({pendingIouCount})
@@ -1208,6 +1241,7 @@ function TransactionsSection({
       ) : (
         <div className="min-w-0 max-w-full space-y-5">
           <QuickAddBar
+            persona={profile.persona}
             wallets={wallets}
             categories={categories}
             currency={profile.currency}
@@ -1215,12 +1249,12 @@ function TransactionsSection({
             onEditParsed={onEditQuickAdd}
           />
 
-          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
             <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div
                 role="group"
                 aria-label="Filter by transaction type"
-                className="grid w-full grid-cols-4 rounded-lg border border-slate-200 bg-slate-100 p-1 md:inline-flex md:w-auto"
+                className="grid w-full grid-cols-4 rounded-lg border border-slate-200 bg-slate-100 p-1 md:inline-flex md:w-auto dark:border-zinc-800 dark:bg-[#18181B]"
               >
                 {(['all', 'expense', 'income', 'transfer'] as const).map(
                   (option) => {
@@ -1241,8 +1275,8 @@ function TransactionsSection({
                         onClick={() => handleKindFilterChange(option)}
                         className={`min-w-0 rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors md:px-3 sm:text-sm ${
                           isSelected
-                            ? 'bg-slate-900 text-white'
-                            : 'text-slate-700 hover:text-slate-950'
+                            ? 'bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
+                            : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
                         }`}
                       >
                         {label}
@@ -1257,11 +1291,20 @@ function TransactionsSection({
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-48"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-48 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500"
             >
-              <option value="all">All categories</option>
+              <option
+                value="all"
+                className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+              >
+                All categories
+              </option>
               {visibleCategoryOptions.map((category) => (
-                <option key={category.id} value={category.id}>
+                <option
+                  key={category.id}
+                  value={category.id}
+                  className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                >
                   {category.name}
                 </option>
               ))}
@@ -1270,7 +1313,7 @@ function TransactionsSection({
             <div className="relative w-full sm:w-64">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-zinc-500"
               />
               <input
                 type="search"
@@ -1278,16 +1321,16 @@ function TransactionsSection({
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search note, category, wallet..."
-                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500"
               />
             </div>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-white/[0.08] dark:text-zinc-400">
           <span>
             Showing{' '}
-            <strong className="font-semibold text-slate-900">
+            <strong className="font-semibold text-slate-900 dark:text-zinc-100">
               {filteredTransactions.length}
             </strong>{' '}
             of {transactions.length} current-month{' '}
@@ -1298,7 +1341,9 @@ function TransactionsSection({
               Filtered net:{' '}
               <strong
                 className={`font-mono font-semibold ${
-                  filteredNet >= 0 ? 'text-emerald-700' : 'text-red-700'
+                  filteredNet >= 0
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-red-700 dark:text-rose-400'
                 }`}
               >
                 {filteredNet > 0 ? '+' : ''}
@@ -1310,29 +1355,29 @@ function TransactionsSection({
       </section>
 
       {transactions.length === 0 ? (
-        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <h2 className="text-base font-semibold text-slate-950">
+        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-[#111114]">
+          <h2 className="text-base font-semibold text-slate-950 dark:text-zinc-50">
             No transactions recorded this month
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
+          <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-zinc-400">
             Start logging your UPI, card, cash, or bank entries to update wallet
             balances and spending progress automatically.
           </p>
           <button
             type="button"
             onClick={onQuickAdd}
-            className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
+            className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
           >
             <Plus aria-hidden="true" className="h-4 w-4" />
             <span>Add Transaction</span>
           </button>
         </section>
       ) : filteredTransactions.length === 0 ? (
-        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <h2 className="text-base font-semibold text-slate-950">
+        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-[#111114]">
+          <h2 className="text-base font-semibold text-slate-950 dark:text-zinc-50">
             No matching transactions
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
             Try clearing your search or changing the active type/category
             filter.
           </p>
@@ -1343,14 +1388,14 @@ function TransactionsSection({
               setCategoryFilter('all');
               setSearchQuery('');
             }}
-            className="mt-4 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100"
+            className="mt-4 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100 dark:hover:bg-zinc-800"
           >
             Reset filters
           </button>
         </section>
       ) : (
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <ul className="divide-y divide-slate-200">
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/[0.08] dark:bg-[#111114]">
+          <ul className="divide-y divide-slate-200 dark:divide-white/[0.08]">
             {filteredTransactions.map((tx) => {
               const isIncome = tx.kind === 'income';
               const isTransfer = tx.kind === 'transfer';
@@ -1373,7 +1418,7 @@ function TransactionsSection({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="max-w-full truncate text-sm font-semibold text-slate-950">
+                        <span className="max-w-full truncate text-sm font-semibold text-slate-950 dark:text-zinc-50">
                           {isTransfer
                             ? transferRoute
                             : isOtherWithNote
@@ -1381,37 +1426,37 @@ function TransactionsSection({
                               : tx.category_name}
                         </span>
                         {isTransfer ? (
-                          <span className="max-w-full truncate rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+                          <span className="max-w-full truncate rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-300">
                             Transfer
                           </span>
                         ) : (
                           <>
-                            <span className="max-w-full truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                            <span className="max-w-full truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300">
                               {PAYMENT_METHOD_LABELS[tx.payment_method]}
                             </span>
                             {tx.wallet_name && (
-                              <span className="max-w-full truncate rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                              <span className="max-w-full truncate rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-300">
                                 {tx.wallet_name}
                               </span>
                             )}
                           </>
                         )}
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-slate-600">
+                      <p className="mt-0.5 truncate text-xs text-slate-600 dark:text-zinc-400">
                         {formatDateLabel(tx.occurred_on)}
                         {!isOtherWithNote && tx.note ? ` · ${tx.note}` : ''}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2 sm:justify-end sm:border-t-0 sm:pt-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2 sm:justify-end sm:border-t-0 sm:pt-0 dark:border-white/[0.08]">
                     <span
                       className={`font-mono text-sm font-bold tabular-nums sm:text-base ${
                         isTransfer
-                          ? 'text-slate-800'
+                          ? 'text-slate-800 dark:text-zinc-200'
                           : isIncome
-                            ? 'text-emerald-700'
-                            : 'text-red-700'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-red-700 dark:text-rose-400'
                       }`}
                     >
                       {isTransfer ? '' : isIncome ? '+' : '-'}
@@ -1424,7 +1469,7 @@ function TransactionsSection({
                       aria-label={`Delete ${
                         isTransfer ? transferRoute : tx.category_name
                       } transaction`}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                     >
                       <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                       <span>Delete</span>
@@ -2058,7 +2103,7 @@ function BudgetsAndGoalsSection({
       <div
         role="tablist"
         aria-label="Budgets and Savings Goals"
-        className="inline-flex w-full max-w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto"
+        className="inline-flex w-full max-w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto dark:border-white/[0.08] dark:bg-[#111114]"
       >
         <button
           type="button"
@@ -2067,8 +2112,8 @@ function BudgetsAndGoalsSection({
           onClick={() => onSubTabChange('limits')}
           className={`min-w-0 flex-1 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm ${
             activeSubTab === 'limits'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-700 hover:text-slate-950'
+              ? 'bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
+              : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
           }`}
         >
           Monthly Spending Limit
@@ -2080,8 +2125,8 @@ function BudgetsAndGoalsSection({
           onClick={() => onSubTabChange('goals')}
           className={`min-w-0 flex-1 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm ${
             activeSubTab === 'goals'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-700 hover:text-slate-950'
+              ? 'bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
+              : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
           }`}
         >
           Savings Goals ({goals.length})
@@ -2090,27 +2135,27 @@ function BudgetsAndGoalsSection({
 
       {activeSubTab === 'limits' ? (
         <div className="min-w-0 max-w-full space-y-5">
-          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-slate-950">
+                <h2 className="text-base font-semibold text-slate-950 dark:text-zinc-50">
                   {personaLabel} Monthly Spending Limit
                 </h2>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
                   Optional category caps for monthly expenses. Savings goals and
                   investments stay separate from spending limits.
                 </p>
               </div>
               <div className="flex flex-col items-start gap-2 sm:items-end">
                 <div className="text-left sm:text-right">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                     Total Limit ({monthStart})
                   </p>
-                  <p className="mt-1 font-mono text-lg font-bold text-slate-950 sm:text-xl">
+                  <p className="mt-1 font-mono text-lg font-bold text-slate-950 sm:text-xl dark:text-zinc-50">
                     <span className={totalStyles.textClass}>
                       {formatCurrency(totalSpent, profile.currency)}
                     </span>{' '}
-                    <span className="text-sm font-medium text-slate-500">
+                    <span className="text-sm font-medium text-slate-500 dark:text-zinc-400">
                       /{' '}
                       {formatCurrency(
                         isBulkEditing ? liveBulkTotal : totalBudget,
@@ -2124,7 +2169,7 @@ function BudgetsAndGoalsSection({
                   <button
                     type="button"
                     onClick={startBulkEdit}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                     <span>Edit All Limits</span>
@@ -2134,11 +2179,11 @@ function BudgetsAndGoalsSection({
             </div>
 
             {isBulkEditing && (
-              <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#18181B]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-medium text-slate-700">
+                  <p className="text-xs font-medium text-slate-700 dark:text-zinc-300">
                     Live Total Limit:{' '}
-                    <strong className="font-mono text-sm font-bold text-slate-950">
+                    <strong className="font-mono text-sm font-bold text-slate-950 dark:text-zinc-50">
                       {formatCurrency(liveBulkTotal, profile.currency)}
                     </strong>
                   </p>
@@ -2147,7 +2192,7 @@ function BudgetsAndGoalsSection({
                       type="button"
                       disabled={isSavingBulk}
                       onClick={handleClearAllLimits}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                       Clear All (₹0)
                     </button>
@@ -2158,7 +2203,7 @@ function BudgetsAndGoalsSection({
                         setIsBulkEditing(false);
                         setBulkError(null);
                       }}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                       Cancel
                     </button>
@@ -2166,7 +2211,7 @@ function BudgetsAndGoalsSection({
                       type="button"
                       disabled={isSavingBulk}
                       onClick={() => void handleSaveBulkLimits()}
-                      className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400"
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                     >
                       <Check aria-hidden="true" className="h-3.5 w-3.5" />
                       <span>
@@ -2176,19 +2221,19 @@ function BudgetsAndGoalsSection({
                   </div>
                 </div>
                 {bulkError && (
-                  <p role="alert" className="text-xs font-medium text-red-700">
+                  <p role="alert" className="text-xs font-medium text-red-700 dark:text-rose-400">
                     {bulkError}
                   </p>
                 )}
               </div>
             )}
 
-            <div className="mt-4 border-t border-slate-100 pt-3">
+            <div className="mt-4 border-t border-slate-100 pt-3 dark:border-white/[0.08]">
               {!showAddExpenseCategory ? (
                 <button
                   type="button"
                   onClick={() => setShowAddExpenseCategory(true)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white"
                 >
                   <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                   <span>Add Custom Expense Category</span>
@@ -2204,18 +2249,18 @@ function BudgetsAndGoalsSection({
           </section>
 
           {budgetItems.length === 0 ? (
-            <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <h3 className="text-sm font-semibold text-slate-950">
+            <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-[#111114]">
+              <h3 className="text-sm font-semibold text-slate-950 dark:text-zinc-50">
                 No expense categories found for {monthStart}
               </h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
                 Add an expense category above to configure its monthly spending
                 limit.
               </p>
             </section>
           ) : (
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="divide-y divide-slate-200">
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/[0.08] dark:bg-[#111114]">
+              <div className="divide-y divide-slate-200 dark:divide-white/[0.08]">
                 {budgetItems.map((item) => {
                   const isEditing =
                     !isBulkEditing && editingCategoryId === item.category_id;
@@ -2248,7 +2293,7 @@ function BudgetsAndGoalsSection({
                             className="h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: item.category_color }}
                           />
-                          <span className="max-w-full truncate text-sm font-semibold text-slate-950">
+                          <span className="max-w-full truncate text-sm font-semibold text-slate-950 dark:text-zinc-50">
                             {item.category_name}
                           </span>
                           <span
@@ -2260,7 +2305,7 @@ function BudgetsAndGoalsSection({
 
                         {isBulkEditing ? (
                           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
-                            <span className="font-mono text-xs text-slate-600">
+                            <span className="font-mono text-xs text-slate-600 dark:text-zinc-400">
                               {formatCurrency(
                                 item.spent_amount,
                                 profile.currency,
@@ -2270,7 +2315,7 @@ function BudgetsAndGoalsSection({
                             <div className="relative w-32 shrink-0 sm:w-36">
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                                className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                               >
                                 ₹
                               </span>
@@ -2288,15 +2333,15 @@ function BudgetsAndGoalsSection({
                                     [item.category_id]: event.target.value,
                                   }))
                                 }
-                                className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-6 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                                className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-6 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                               />
                             </div>
                           </div>
                         ) : (
                           !isEditing && (
                             <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
-                              <div className="font-mono text-sm text-slate-700">
-                                <span className="font-semibold text-slate-950">
+                              <div className="font-mono text-sm text-slate-700 dark:text-zinc-300">
+                                <span className="font-semibold text-slate-950 dark:text-zinc-50">
                                   {formatCurrency(
                                     item.spent_amount,
                                     profile.currency,
@@ -2312,7 +2357,7 @@ function BudgetsAndGoalsSection({
                                 type="button"
                                 onClick={() => startEditing(item)}
                                 aria-label={`Edit ${item.category_name} spending limit`}
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-white"
                               >
                                 <Pencil
                                   aria-hidden="true"
@@ -2330,12 +2375,12 @@ function BudgetsAndGoalsSection({
                           onSubmit={(event) =>
                             handleSaveLimit(event, item.category_id)
                           }
-                          className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center"
+                          className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center dark:border-white/[0.06] dark:bg-[#18181B]"
                         >
                           <div className="relative flex-1 sm:max-w-xs">
                             <span
                               aria-hidden="true"
-                              className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-sm font-semibold text-slate-500"
+                              className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-sm font-semibold text-slate-500 dark:text-zinc-400"
                             >
                               ₹
                             </span>
@@ -2351,14 +2396,14 @@ function BudgetsAndGoalsSection({
                               onChange={(event) =>
                                 setLimitInput(event.target.value)
                               }
-                              className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                              className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                             />
                           </div>
                           <div className="flex items-center gap-2">
                             <button
                               type="submit"
                               disabled={isSaving}
-                              className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400"
+                              className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                             >
                               <Check
                                 aria-hidden="true"
@@ -2373,7 +2418,7 @@ function BudgetsAndGoalsSection({
                                 setEditingCategoryId(null);
                                 setEditError(null);
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                             >
                               <X aria-hidden="true" className="h-3.5 w-3.5" />
                               <span>Cancel</span>
@@ -2382,7 +2427,7 @@ function BudgetsAndGoalsSection({
                           {editError && (
                             <p
                               role="alert"
-                              className="text-xs font-medium text-red-700"
+                              className="text-xs font-medium text-red-700 dark:text-rose-400"
                             >
                               {editError}
                             </p>
@@ -2396,7 +2441,7 @@ function BudgetsAndGoalsSection({
                         aria-valuenow={item.percentage}
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+                        className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800"
                       >
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${styles.barClass}`}
@@ -2412,16 +2457,16 @@ function BudgetsAndGoalsSection({
         </div>
       ) : (
         <div className="min-w-0 max-w-full space-y-5">
-          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-slate-950">
+                <h2 className="text-base font-semibold text-slate-950 dark:text-zinc-50">
                   Savings Goals
                 </h2>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
                   Move money from any wallet into dedicated savings targets.
                   Saved{' '}
-                  <span className="font-mono font-semibold text-slate-950">
+                  <span className="font-mono font-semibold text-slate-950 dark:text-zinc-100">
                     {formatCurrency(totalSavedInGoals, profile.currency)}
                   </span>
                   {totalGoalTargets > 0
@@ -2436,7 +2481,7 @@ function BudgetsAndGoalsSection({
                     setGoalFormError(null);
                     setShowNewGoalForm(true);
                   }}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:text-sm"
+                  className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:text-sm dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
                 >
                   <Plus aria-hidden="true" className="h-4 w-4" />
                   <span>New Goal</span>
@@ -2447,13 +2492,13 @@ function BudgetsAndGoalsSection({
             {showNewGoalForm && (
               <form
                 onSubmit={handleCreateGoal}
-                className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+                className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/[0.06] dark:bg-[#18181B]"
               >
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <label
                       htmlFor="goal-name"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                     >
                       Goal Name
                     </label>
@@ -2466,20 +2511,20 @@ function BudgetsAndGoalsSection({
                       value={newGoalName}
                       onChange={(event) => setNewGoalName(event.target.value)}
                       placeholder="e.g. New Laptop, Emergency Fund"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="goal-target"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                     >
                       Target Amount (₹)
                     </label>
                     <div className="relative mt-1">
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                        className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                       >
                         ₹
                       </span>
@@ -2496,21 +2541,21 @@ function BudgetsAndGoalsSection({
                           setNewGoalTarget(event.target.value)
                         }
                         placeholder="50000"
-                        className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                        className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                       />
                     </div>
                   </div>
                   <div>
                     <label
                       htmlFor="goal-initial-saved"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                     >
                       Already Saved (Before This App)
                     </label>
                     <div className="relative mt-1">
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                        className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                       >
                         ₹
                       </span>
@@ -2526,14 +2571,14 @@ function BudgetsAndGoalsSection({
                           setNewGoalInitialSaved(event.target.value)
                         }
                         placeholder="0"
-                        className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                        className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                       />
                     </div>
                   </div>
                 </div>
 
                 {goalFormError && (
-                  <p role="alert" className="text-xs font-medium text-red-700">
+                  <p role="alert" className="text-xs font-medium text-red-700 dark:text-rose-400">
                     {goalFormError}
                   </p>
                 )}
@@ -2547,14 +2592,14 @@ function BudgetsAndGoalsSection({
                       setNewGoalInitialSaved('0');
                       setGoalFormError(null);
                     }}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isCreatingGoal}
-                    className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400"
+                    className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                   >
                     {isCreatingGoal ? 'Creating...' : 'Create Goal'}
                   </button>
@@ -2566,22 +2611,22 @@ function BudgetsAndGoalsSection({
           {goalActionError && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400"
             >
               {goalActionError}
             </div>
           )}
 
           {goals.length === 0 ? (
-            <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+            <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-[#111114]">
               <PiggyBank
                 aria-hidden="true"
-                className="mx-auto h-8 w-8 text-slate-400"
+                className="mx-auto h-8 w-8 text-slate-400 dark:text-zinc-500"
               />
-              <h3 className="mt-3 text-base font-semibold text-slate-950">
+              <h3 className="mt-3 text-base font-semibold text-slate-950 dark:text-zinc-50">
                 No savings goals yet
               </h3>
-              <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
+              <p className="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-zinc-400">
                 Create a goal such as &ldquo;New Laptop&rdquo; or &ldquo;Trip
                 Fund&rdquo; and allocate savings directly from your wallets.
               </p>
@@ -2589,7 +2634,7 @@ function BudgetsAndGoalsSection({
                 <button
                   type="button"
                   onClick={() => setShowNewGoalForm(true)}
-                  className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 sm:text-sm"
+                  className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 sm:text-sm dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
                 >
                   <Plus aria-hidden="true" className="h-4 w-4" />
                   <span>Create First Goal</span>
@@ -2613,26 +2658,26 @@ function BudgetsAndGoalsSection({
                 return (
                   <section
                     key={goal.id}
-                    className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+                    className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]"
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="max-w-full truncate text-base font-semibold text-slate-950">
+                          <h3 className="max-w-full truncate text-base font-semibold text-slate-950 dark:text-zinc-50">
                             {goal.name}
                           </h3>
                           <span
                             className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                               isCompleted
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400'
+                                : 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-300'
                             }`}
                           >
                             {pct}%{isCompleted ? ' · Goal reached' : ''}
                           </span>
                         </div>
-                        <p className="mt-1 font-mono text-sm text-slate-700">
-                          <span className="font-bold text-slate-950">
+                        <p className="mt-1 font-mono text-sm text-slate-700 dark:text-zinc-300">
+                          <span className="font-bold text-slate-950 dark:text-zinc-50">
                             {formatCurrency(
                               goal.saved_amount,
                               profile.currency,
@@ -2651,7 +2696,7 @@ function BudgetsAndGoalsSection({
                           <button
                             type="button"
                             onClick={() => openContributePanel(goal.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
                           >
                             <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                             <span>Add Savings</span>
@@ -2662,7 +2707,7 @@ function BudgetsAndGoalsSection({
                             type="button"
                             onClick={() => startEditingGoal(goal)}
                             aria-label={`Edit ${goal.name}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-white"
                           >
                             <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                             <span className="hidden sm:inline">Edit</span>
@@ -2673,7 +2718,7 @@ function BudgetsAndGoalsSection({
                           disabled={isSubmittingReturn || isDeletingEmptyGoal}
                           onClick={() => requestDeleteGoal(goal)}
                           aria-label={`Delete ${goal.name}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                         >
                           <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                           <span className="hidden sm:inline">Delete</span>
@@ -2684,16 +2729,16 @@ function BudgetsAndGoalsSection({
                     {isEditingGoal && (
                       <form
                         onSubmit={(event) => handleSaveGoalEdit(event, goal.id)}
-                        className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+                        className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/[0.06] dark:bg-[#18181B]"
                       >
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-zinc-300">
                           Edit Goal
                         </p>
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div>
                             <label
                               htmlFor={`edit-goal-name-${goal.id}`}
-                              className="block text-xs font-semibold text-slate-700"
+                              className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                             >
                               Goal Name
                             </label>
@@ -2707,20 +2752,20 @@ function BudgetsAndGoalsSection({
                               onChange={(event) =>
                                 setEditGoalName(event.target.value)
                               }
-                              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                             />
                           </div>
                           <div>
                             <label
                               htmlFor={`edit-goal-target-${goal.id}`}
-                              className="block text-xs font-semibold text-slate-700"
+                              className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                             >
                               Target Amount (₹)
                             </label>
                             <div className="relative mt-1">
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                                className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                               >
                                 ₹
                               </span>
@@ -2736,7 +2781,7 @@ function BudgetsAndGoalsSection({
                                 onChange={(event) =>
                                   setEditGoalTarget(event.target.value)
                                 }
-                                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                               />
                             </div>
                           </div>
@@ -2745,7 +2790,7 @@ function BudgetsAndGoalsSection({
                         {editGoalError && (
                           <p
                             role="alert"
-                            className="text-xs font-medium text-red-700"
+                            className="text-xs font-medium text-red-700 dark:text-rose-400"
                           >
                             {editGoalError}
                           </p>
@@ -2759,14 +2804,14 @@ function BudgetsAndGoalsSection({
                               setEditingGoalId(null);
                               setEditGoalError(null);
                             }}
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                           >
                             Cancel
                           </button>
                           <button
                             type="submit"
                             disabled={isSavingGoalEdit}
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400"
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                           >
                             <Check aria-hidden="true" className="h-3.5 w-3.5" />
                             <span>
@@ -2783,11 +2828,13 @@ function BudgetsAndGoalsSection({
                       aria-valuenow={pct}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+                      className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800"
                     >
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
-                          isCompleted ? 'bg-emerald-600' : 'bg-indigo-600'
+                          isCompleted
+                            ? 'bg-emerald-600 dark:bg-emerald-500'
+                            : 'bg-indigo-600 dark:bg-zinc-200'
                         }`}
                         style={{ width: `${barWidth}%` }}
                       />
@@ -2803,23 +2850,23 @@ function BudgetsAndGoalsSection({
                         onSubmit={(event) =>
                           handleAddContribution(event, goal.id)
                         }
-                        className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+                        className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/[0.06] dark:bg-[#18181B]"
                       >
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-zinc-300">
                           Add Savings to {goal.name}
                         </p>
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div>
                             <label
                               htmlFor={`contrib-amount-${goal.id}`}
-                              className="block text-xs font-semibold text-slate-700"
+                              className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                             >
                               Amount (₹)
                             </label>
                             <div className="relative mt-1">
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500"
+                                className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                               >
                                 ₹
                               </span>
@@ -2836,7 +2883,7 @@ function BudgetsAndGoalsSection({
                                   setContribAmount(event.target.value)
                                 }
                                 placeholder="400"
-                                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                               />
                             </div>
                           </div>
@@ -2844,7 +2891,7 @@ function BudgetsAndGoalsSection({
                           <div>
                             <label
                               htmlFor={`contrib-wallet-${goal.id}`}
-                              className="block text-xs font-semibold text-slate-700"
+                              className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                             >
                               From Wallet
                             </label>
@@ -2856,10 +2903,14 @@ function BudgetsAndGoalsSection({
                               onChange={(event) =>
                                 setContribWalletId(event.target.value)
                               }
-                              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                             >
                               {wallets.map((wallet) => (
-                                <option key={wallet.id} value={wallet.id}>
+                                <option
+                                  key={wallet.id}
+                                  value={wallet.id}
+                                  className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                                >
                                   {wallet.name} (
                                   {formatCurrency(
                                     wallet.balance,
@@ -2874,7 +2925,7 @@ function BudgetsAndGoalsSection({
                           <div>
                             <label
                               htmlFor={`contrib-date-${goal.id}`}
-                              className="block text-xs font-semibold text-slate-700"
+                              className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                             >
                               Date
                             </label>
@@ -2887,14 +2938,14 @@ function BudgetsAndGoalsSection({
                               onChange={(event) =>
                                 setContribDate(event.target.value)
                               }
-                              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                             />
                           </div>
 
                           <div>
                             <label
                               htmlFor={`contrib-note-${goal.id}`}
-                              className="block text-xs font-semibold text-slate-700"
+                              className="block text-xs font-semibold text-slate-700 dark:text-zinc-300"
                             >
                               Note (optional)
                             </label>
@@ -2908,7 +2959,7 @@ function BudgetsAndGoalsSection({
                                 setContribNote(event.target.value)
                               }
                               placeholder="e.g. Monthly savings transfer"
-                              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                             />
                           </div>
                         </div>
@@ -2916,7 +2967,7 @@ function BudgetsAndGoalsSection({
                         {contribError && (
                           <p
                             role="alert"
-                            className="text-xs font-medium text-red-700"
+                            className="text-xs font-medium text-red-700 dark:text-rose-400"
                           >
                             {contribError}
                           </p>
@@ -2930,14 +2981,14 @@ function BudgetsAndGoalsSection({
                               setContributingGoalId(null);
                               setContribError(null);
                             }}
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                           >
                             Cancel
                           </button>
                           <button
                             type="submit"
                             disabled={isSavingContrib || wallets.length === 0}
-                            className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:bg-slate-400"
+                            className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                           >
                             {isSavingContrib ? 'Saving...' : 'Save Contribution'}
                           </button>
@@ -2945,17 +2996,17 @@ function BudgetsAndGoalsSection({
                       </form>
                     )}
 
-                    <div className="mt-4 border-t border-slate-100 pt-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    <div className="mt-4 border-t border-slate-100 pt-3 dark:border-white/[0.08]">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                         Contribution History ({goalContributions.length})
                       </p>
                       {goalContributions.length === 0 ? (
-                        <p className="mt-2 text-xs text-slate-500">
+                        <p className="mt-2 text-xs text-slate-500 dark:text-zinc-400">
                           No contributions yet. Tap &ldquo;Add Savings&rdquo; to
                           transfer from a wallet.
                         </p>
                       ) : (
-                        <ul className="mt-2 divide-y divide-slate-100">
+                        <ul className="mt-2 divide-y divide-slate-100 dark:divide-white/[0.08]">
                           {goalContributions.map((item) => {
                             const isEditingContrib =
                               editingContribId === item.id;
@@ -2964,17 +3015,17 @@ function BudgetsAndGoalsSection({
                               <li key={item.id} className="py-2 text-xs">
                                 <div className="flex min-w-0 items-center justify-between gap-2">
                                   <div className="min-w-0 flex-1">
-                                    <p className="truncate font-medium text-slate-900">
+                                    <p className="truncate font-medium text-slate-900 dark:text-zinc-100">
                                       {item.wallet_id === null
                                         ? item.note || 'Previous Savings'
                                         : `${item.wallet_name ?? 'Removed wallet'}${item.note ? ` · ${item.note}` : ''}`}
                                     </p>
-                                    <p className="text-slate-500">
+                                    <p className="text-slate-500 dark:text-zinc-400">
                                       {formatDateLabel(item.occurred_on)}
                                     </p>
                                   </div>
                                   <div className="flex shrink-0 items-center gap-1.5">
-                                    <span className="font-mono font-semibold text-emerald-700">
+                                    <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                                       +
                                       {formatCurrency(
                                         item.amount,
@@ -2990,7 +3041,7 @@ function BudgetsAndGoalsSection({
                                             startEditingContrib(item)
                                           }
                                           aria-label="Edit contribution"
-                                          className="rounded border border-slate-200 bg-white p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+                                          className="rounded border border-slate-200 bg-white p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
                                         >
                                           <Pencil
                                             aria-hidden="true"
@@ -3004,7 +3055,7 @@ function BudgetsAndGoalsSection({
                                             requestDeleteContrib(item, goal.name)
                                           }
                                           aria-label="Delete contribution"
-                                          className="rounded border border-slate-200 bg-white p-1 text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                                          className="rounded border border-slate-200 bg-white p-1 text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-400 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                                         >
                                           <Trash2
                                             aria-hidden="true"
@@ -3021,13 +3072,13 @@ function BudgetsAndGoalsSection({
                                     onSubmit={(event) =>
                                       handleSaveContribEdit(event, item.id)
                                     }
-                                    className="mt-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+                                    className="mt-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.06] dark:bg-[#18181B]"
                                   >
                                     <div className="grid gap-2 sm:grid-cols-3">
                                       <div className="relative">
                                         <span
                                           aria-hidden="true"
-                                          className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center font-mono text-xs font-semibold text-slate-500"
+                                          className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
                                         >
                                           ₹
                                         </span>
@@ -3045,7 +3096,7 @@ function BudgetsAndGoalsSection({
                                               event.target.value,
                                             )
                                           }
-                                          className="block w-full rounded-md border border-slate-300 bg-white py-1.5 pr-2.5 pl-6 font-mono text-xs font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                                          className="block w-full rounded-md border border-slate-300 bg-white py-1.5 pr-2.5 pl-6 font-mono text-xs font-semibold text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                                         />
                                       </div>
 
@@ -3058,7 +3109,7 @@ function BudgetsAndGoalsSection({
                                         onChange={(event) =>
                                           setEditContribDate(event.target.value)
                                         }
-                                        className="block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                                        className="block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                                       />
 
                                       <input
@@ -3071,14 +3122,14 @@ function BudgetsAndGoalsSection({
                                           setEditContribNote(event.target.value)
                                         }
                                         placeholder="Note (optional)"
-                                        className="block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                                        className="block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:disabled:bg-zinc-900"
                                       />
                                     </div>
 
                                     {editContribError && (
                                       <p
                                         role="alert"
-                                        className="text-xs font-medium text-red-700"
+                                        className="text-xs font-medium text-red-700 dark:text-rose-400"
                                       >
                                         {editContribError}
                                       </p>
@@ -3092,14 +3143,14 @@ function BudgetsAndGoalsSection({
                                           setEditingContribId(null);
                                           setEditContribError(null);
                                         }}
-                                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
                                       >
                                         Cancel
                                       </button>
                                       <button
                                         type="submit"
                                         disabled={isSavingContribEdit}
-                                        className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400"
+                                        className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                                       >
                                         <Check
                                           aria-hidden="true"
@@ -3184,6 +3235,7 @@ export function DashboardClient({
   const [transactionsSubTab, setTransactionsSubTab] =
     useState<TransactionsSubTab>('transactions');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isModeSwitcherOpen, setIsModeSwitcherOpen] = useState(false);
   const [quickAddInitialValues, setQuickAddInitialValues] =
     useState<QuickAddParsedTransaction | null>(null);
   const [milestoneCelebration, setMilestoneCelebration] =
@@ -3257,6 +3309,7 @@ export function DashboardClient({
         activeSection={activeSection}
         onSectionChange={setActiveSection}
         onQuickAdd={openFreshAddModal}
+        onOpenModeSwitcher={() => setIsModeSwitcherOpen(true)}
       >
         <div className="min-w-0 max-w-full">
           {activeSection === 'overview' && (
@@ -3334,6 +3387,14 @@ export function DashboardClient({
           currency={profile.currency}
           defaultDate={todayDate}
           initialValues={quickAddInitialValues}
+        />
+      )}
+
+      {isModeSwitcherOpen && (
+        <SwitchAccountModeModal
+          currentPersona={profile.persona}
+          onClose={() => setIsModeSwitcherOpen(false)}
+          onSwitched={handleSavingsReturned}
         />
       )}
 

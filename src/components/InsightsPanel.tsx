@@ -134,9 +134,9 @@ function CurrencyChartTooltip({
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 shadow-lg dark:border-white/[0.08] dark:bg-[#111114] dark:text-zinc-50">
       {label !== undefined && label !== '' && (
-        <p className="mb-1 font-semibold text-slate-950 dark:text-slate-100">
+        <p className="mb-1 font-semibold text-slate-950 dark:text-zinc-100">
           {String(label)}
         </p>
       )}
@@ -150,7 +150,7 @@ function CurrencyChartTooltip({
               key={`${String(entry.name ?? idx)}-${idx}`}
               className="flex items-center justify-between gap-3"
             >
-              <span className="flex min-w-0 items-center gap-1.5 text-slate-700 dark:text-slate-300">
+              <span className="flex min-w-0 items-center gap-1.5 text-slate-700 dark:text-zinc-300">
                 <span
                   aria-hidden="true"
                   className="h-2 w-2 shrink-0 rounded-full"
@@ -160,7 +160,7 @@ function CurrencyChartTooltip({
                   {String(entry.name ?? '')}
                 </span>
               </span>
-              <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
+              <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-white">
                 {formatCurrency(numValue, currency)}
                 {typeof pct === 'number' ? ` (${pct}%)` : ''}
               </span>
@@ -177,19 +177,19 @@ function getToneStyles(tone: InsightCard['tone']) {
     case 'positive':
       return {
         dot: 'bg-emerald-500',
-        pill: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300',
+        pill: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400',
         defaultBadge: 'On Track',
       };
     case 'warning':
       return {
         dot: 'bg-amber-500',
-        pill: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300',
+        pill: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400',
         defaultBadge: 'Watch Spend',
       };
     case 'tip':
       return {
         dot: 'bg-indigo-500',
-        pill: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/50 dark:text-indigo-300',
+        pill: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200',
         defaultBadge: 'Tip',
       };
   }
@@ -462,6 +462,7 @@ export function InsightsPanel({
     );
     const fingerprint = [
       profile.id,
+      profile.persona,
       todayDate,
       Math.round(totalAvailableBalance * 100),
       transactions.length,
@@ -477,6 +478,7 @@ export function InsightsPanel({
     return `spendwise:insights:v1:${fingerprint}`;
   }, [
     profile.id,
+    profile.persona,
     todayDate,
     totalAvailableBalance,
     transactions.length,
@@ -640,19 +642,19 @@ export function InsightsPanel({
         ? {
             label: 'Over Balance',
             dot: 'bg-red-500',
-            pill: 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300',
+            pill: 'border-red-200 bg-red-50 text-red-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400',
           }
         : (safeDailySpend > 0 && checkedSpendAmount > safeDailySpend) ||
             (newRunwayDays !== null && newRunwayDays < futureDays)
           ? {
               label: 'Tight Pace',
               dot: 'bg-amber-500',
-              pill: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300',
+              pill: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400',
             }
           : {
               label: 'Fits Budget',
               dot: 'bg-emerald-500',
-              pill: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300',
+              pill: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400',
             };
 
     return {
@@ -747,24 +749,24 @@ export function InsightsPanel({
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
       {/* SpendWise AI Coach + Ask SpendWise AI */}
-      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-indigo-600">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100">
               <Sparkles aria-hidden="true" className="h-4 w-4" />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
+                <h2 className="text-base font-semibold text-slate-950 dark:text-white">
                   SpendWise AI Coach
                 </h2>
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                     coachSource === 'gemini'
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400'
                       : coachSource === 'syncing'
-                        ? 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200'
-                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                        ? 'border-sky-200 bg-sky-50 text-sky-800 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200'
+                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400'
                   }`}
                 >
                   {coachSource === 'gemini'
@@ -774,7 +776,7 @@ export function InsightsPanel({
                       : 'Offline Smart Engine'}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
                 Plain-English coaching and Q&amp;A based on your real wallet
                 balances, limits, and goals.
               </p>
@@ -785,7 +787,7 @@ export function InsightsPanel({
             type="button"
             disabled={isRefreshingCoach}
             onClick={() => void handleRefreshInsights()}
-            className="inline-flex shrink-0 self-start items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60 sm:self-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            className="inline-flex shrink-0 self-start items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60 sm:self-auto dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100 dark:hover:bg-zinc-800"
           >
             <RefreshCw
               aria-hidden="true"
@@ -800,7 +802,7 @@ export function InsightsPanel({
         {coachSource === 'fallback' && coachReason && (
           <p
             role="status"
-            className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs break-words text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300"
+            className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs break-words text-slate-600 dark:border-white/[0.06] dark:bg-[#18181B] dark:text-zinc-300"
           >
             Fallback active: {coachReason}
           </p>
@@ -818,10 +820,10 @@ export function InsightsPanel({
             return (
               <div
                 key={`${card.title}-${index}`}
-                className={`min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40 ${spanClass}`}
+                className={`min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-[#18181B] ${spanClass}`}
               >
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-                  <h3 className="min-w-0 break-words text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                  <h3 className="min-w-0 break-words text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                     {card.title}
                   </h3>
                   <span
@@ -836,12 +838,12 @@ export function InsightsPanel({
                 </div>
 
                 {card.metric?.trim() && (
-                  <p className="mt-2 break-words font-mono text-lg font-bold tracking-tight tabular-nums text-slate-950 dark:text-slate-50">
+                  <p className="mt-2 break-words font-mono text-lg font-bold tracking-tight tabular-nums text-slate-950 dark:text-white">
                     {card.metric.trim()}
                   </p>
                 )}
 
-                <p className="mt-1.5 break-words text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-1.5 break-words text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
                   {card.message}
                 </p>
               </div>
@@ -850,19 +852,19 @@ export function InsightsPanel({
         </div>
 
         {/* Quick "Can I Spend This?" Check */}
-        <div className="mt-5 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+        <div className="mt-5 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-[#18181B]">
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <Calculator
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 shrink-0 text-slate-600 dark:text-slate-400"
+                  className="h-3.5 w-3.5 shrink-0 text-slate-600 dark:text-zinc-400"
                 />
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-zinc-300">
                   Can I Spend This?
                 </p>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
                 Preview how an unplanned expense today shifts your cash runway.
               </p>
             </div>
@@ -872,7 +874,7 @@ export function InsightsPanel({
               className="flex w-full min-w-0 items-center gap-2 sm:w-auto"
             >
               <div className="relative min-w-0 flex-1 sm:w-32">
-                <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs font-semibold text-slate-500 dark:text-zinc-400">
                   {profile.currency === 'INR' ? '₹' : profile.currency}
                 </span>
                 <input
@@ -889,12 +891,12 @@ export function InsightsPanel({
                   }}
                   placeholder="250"
                   aria-label="Planned spend amount to check"
-                  className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-7 font-mono text-sm font-semibold tabular-nums text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                  className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-7 font-mono text-sm font-semibold tabular-nums text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500"
                 />
               </div>
               <button
                 type="submit"
-                className="shrink-0 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-slate-200"
+                className="shrink-0 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
                 Check
               </button>
@@ -904,19 +906,19 @@ export function InsightsPanel({
           {quickSpendError && (
             <p
               role="alert"
-              className="mt-2 text-xs font-medium text-red-700 dark:text-red-400"
+              className="mt-2 text-xs font-medium text-red-700 dark:text-rose-400"
             >
               {quickSpendError}
             </p>
           )}
 
           {spendCheckImpact && (
-            <div className="mt-3 min-w-0 border-t border-slate-200 pt-3 dark:border-slate-700/80">
+            <div className="mt-3 min-w-0 border-t border-slate-200 pt-3 dark:border-white/[0.08]">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <span className="text-xs font-medium text-slate-700 dark:text-zinc-300">
                     After{' '}
-                    <span className="font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
+                    <span className="font-mono font-semibold tabular-nums text-slate-950 dark:text-white">
                       {formatCurrency(spendCheckImpact.amount, profile.currency)}
                     </span>{' '}
                     today:
@@ -936,7 +938,7 @@ export function InsightsPanel({
                   type="button"
                   disabled={isAsking}
                   onClick={handleAskAboutQuickSpend}
-                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 transition-colors hover:text-indigo-900 disabled:opacity-50 dark:text-indigo-400 dark:hover:text-indigo-300"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 transition-colors hover:text-indigo-900 disabled:opacity-50 dark:text-zinc-300 dark:hover:text-white"
                 >
                   <span>Ask AI Coach</span>
                   <ArrowRight aria-hidden="true" className="h-3 w-3" />
@@ -944,15 +946,15 @@ export function InsightsPanel({
               </div>
 
               <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.08] dark:bg-[#111114]">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
                     Remaining Balance
                   </p>
                   <p
                     className={`mt-1 font-mono text-sm font-bold tabular-nums ${
                       spendCheckImpact.remainingBalance < 0
-                        ? 'text-red-700 dark:text-red-400'
-                        : 'text-slate-950 dark:text-slate-50'
+                        ? 'text-red-700 dark:text-rose-400'
+                        : 'text-slate-950 dark:text-white'
                     }`}
                   >
                     {formatCurrency(
@@ -960,7 +962,7 @@ export function InsightsPanel({
                       profile.currency,
                     )}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
                     From{' '}
                     <span className="font-mono tabular-nums">
                       {formatCurrency(totalAvailableBalance, profile.currency)}
@@ -968,34 +970,34 @@ export function InsightsPanel({
                   </p>
                 </div>
 
-                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.08] dark:bg-[#111114]">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
                     Daily Budget Left
                   </p>
-                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-slate-950 dark:text-slate-50">
+                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-slate-950 dark:text-white">
                     {formatCurrency(
                       spendCheckImpact.newDailyBudget,
                       profile.currency,
                     )}{' '}
                     / day
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
                     {daysRemainingInMonth > 1
                       ? `For next ${spendCheckImpact.futureDays} ${spendCheckImpact.futureDays === 1 ? 'day' : 'days'} (was ${formatCurrency(safeDailySpend, profile.currency)})`
                       : 'Last day of month'}
                   </p>
                 </div>
 
-                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-900">
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.08] dark:bg-[#111114]">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
                     Days Left at Pace
                   </p>
-                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-slate-950 dark:text-slate-50">
+                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-slate-950 dark:text-white">
                     {spendCheckImpact.newRunwayDays === null
                       ? '—'
                       : `${spendCheckImpact.newRunwayDays} ${spendCheckImpact.newRunwayDays === 1 ? 'day' : 'days'}`}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
                     {spendCheckImpact.newRunwayDays === null
                       ? 'No spend pace recorded yet'
                       : `Was ${runwayDays}d at ${formatCurrency(avgDailySpend, profile.currency)}/day`}
@@ -1006,13 +1008,20 @@ export function InsightsPanel({
           )}
         </div>
 
-        <div className="mt-5 min-w-0 border-t border-slate-200 pt-4 dark:border-slate-800">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
+        <div className="mt-5 min-w-0 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-zinc-300">
             Ask SpendWise AI
           </p>
 
           <div className="mt-2.5 flex min-w-0 flex-wrap gap-2">
-            {QUICK_QUESTIONS.map((chip) => (
+            {(profile.persona === 'employee'
+              ? [
+                  'Can I afford ₹1,500 today?',
+                  'How are my bills & EMIs pacing?',
+                  'How do I grow my emergency fund?',
+                ]
+              : QUICK_QUESTIONS
+            ).map((chip) => (
               <button
                 key={chip}
                 type="button"
@@ -1021,7 +1030,7 @@ export function InsightsPanel({
                   setQuestionInput(chip);
                   void submitQuestion(chip);
                 }}
-                className="max-w-full rounded-full border border-slate-300 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium break-words text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="max-w-full rounded-full border border-slate-300 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium break-words text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 {chip}
               </button>
@@ -1040,12 +1049,12 @@ export function InsightsPanel({
               onChange={(event) => setQuestionInput(event.target.value)}
               placeholder="Ask anything about your balances, spending, or goals..."
               aria-label="Ask SpendWise AI a financial question"
-              className="block w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="block w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500"
             />
             <button
               type="submit"
               disabled={isAsking}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 dark:bg-indigo-600 dark:hover:bg-indigo-500 sm:text-sm"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:bg-slate-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white sm:text-sm"
             >
               <Send aria-hidden="true" className="h-3.5 w-3.5" />
               <span>{isAsking ? 'Thinking...' : 'Ask'}</span>
@@ -1055,24 +1064,24 @@ export function InsightsPanel({
           {askError && (
             <p
               role="alert"
-              className="mt-2 text-xs font-medium text-red-700 dark:text-red-400"
+              className="mt-2 text-xs font-medium text-red-700 dark:text-rose-400"
             >
               {askError}
             </p>
           )}
 
           {answerText && (
-            <div className="mt-3 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+            <div className="mt-3 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/[0.06] dark:bg-[#18181B]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
                   Coach Answer
                 </span>
                 {answerSource && (
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                       answerSource === 'gemini'
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400'
+                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400'
                     }`}
                   >
                     {answerSource === 'gemini'
@@ -1081,11 +1090,11 @@ export function InsightsPanel({
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+              <p className="mt-1.5 break-words text-sm leading-relaxed text-slate-800 dark:text-zinc-200">
                 {answerText}
               </p>
               {answerSource === 'fallback' && answerReason && (
-                <p className="mt-2 break-words text-[11px] text-amber-800 dark:text-amber-300">
+                <p className="mt-2 break-words text-[11px] text-amber-800 dark:text-amber-400">
                   Fallback note: {answerReason}
                 </p>
               )}
@@ -1095,38 +1104,38 @@ export function InsightsPanel({
       </section>
 
       {/* Hero Card: How Long Your Money Will Last */}
-      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
+            <h2 className="text-base font-semibold text-slate-950 dark:text-white">
               How Long Your Money Will Last
             </h2>
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
               Estimates how many days your current balance will cover and your
               daily budget for the remaining {daysRemainingInMonth}{' '}
               {daysRemainingInMonth === 1 ? 'day' : 'days'} (day{' '}
               {currentDayOfMonth} of {daysInMonth}).
             </p>
           </div>
-          <span className="inline-flex w-fit max-w-full shrink-0 items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span className="inline-flex w-fit max-w-full shrink-0 items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-800 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200">
             Balance: {formatCurrency(totalAvailableBalance, profile.currency)}
           </span>
         </div>
 
         {avgDailySpend <= 0 ? (
-          <div className="mt-4 min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
-            <p className="text-sm font-medium text-emerald-950 dark:text-emerald-100">
+          <div className="mt-4 min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-500/20 dark:bg-[#111114]">
+            <p className="text-sm font-medium text-emerald-950 dark:text-zinc-50">
               No expenses recorded yet this month — your full{' '}
               <span className="font-mono font-bold">
                 {formatCurrency(totalAvailableBalance, profile.currency)}
               </span>{' '}
               is intact.
             </p>
-            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-emerald-200/80 pt-3 dark:border-emerald-900/60">
-              <span className="text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
+            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-emerald-200/80 pt-3 dark:border-emerald-500/20">
+              <span className="text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-400">
                 Daily Budget to Last Month ({daysRemainingInMonth} days left)
               </span>
-              <span className="font-mono text-xl font-bold text-emerald-800 dark:text-emerald-300">
+              <span className="font-mono text-xl font-bold text-emerald-800 dark:text-emerald-400">
                 {formatCurrency(safeDailySpend, profile.currency)} / day
               </span>
             </div>
@@ -1134,39 +1143,39 @@ export function InsightsPanel({
         ) : (
           <div className="mt-4 min-w-0 space-y-4">
             <div className="grid min-w-0 gap-3 sm:grid-cols-3 sm:gap-4">
-              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#18181B]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                   Days Left at This Pace
                 </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-slate-950 dark:text-slate-50">
+                <p className="mt-1 font-mono text-2xl font-bold text-slate-950 dark:text-white">
                   {runwayDays} {runwayDays === 1 ? 'day' : 'days'}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
                   At current daily pace
                 </p>
               </div>
 
-              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#18181B]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                   Daily Average Spent
                 </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-slate-950 dark:text-slate-50">
+                <p className="mt-1 font-mono text-2xl font-bold text-slate-950 dark:text-white">
                   {formatCurrency(avgDailySpend, profile.currency)}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
                   Across {currentDayOfMonth}{' '}
                   {currentDayOfMonth === 1 ? 'day' : 'days'} so far
                 </p>
               </div>
 
-              <div className="min-w-0 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/30">
-                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-indigo-300">
+              <div className="min-w-0 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-white/10 dark:bg-[#18181B]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-zinc-300">
                   Daily Budget to Last Month
                 </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-indigo-900 dark:text-indigo-200">
+                <p className="mt-1 font-mono text-2xl font-bold text-indigo-900 dark:text-white">
                   {formatCurrency(safeDailySpend, profile.currency)}
                 </p>
-                <p className="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-300/80">
+                <p className="mt-0.5 text-xs text-indigo-800/80 dark:text-zinc-400">
                   For remaining {daysRemainingInMonth} days
                 </p>
               </div>
@@ -1174,10 +1183,10 @@ export function InsightsPanel({
 
             <div>
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-slate-700 dark:text-slate-300">
+                <span className="font-medium text-slate-700 dark:text-zinc-300">
                   Days covered vs. {daysInMonth}-day month
                 </span>
-                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                <span className="font-mono font-semibold text-slate-900 dark:text-zinc-100">
                   {runwayDays} / {daysRemainingInMonth} days needed
                 </span>
               </div>
@@ -1187,7 +1196,7 @@ export function InsightsPanel({
                 aria-valuenow={runwayCoveragePercent}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800"
               >
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${runwayBarClass}`}
@@ -1207,13 +1216,13 @@ export function InsightsPanel({
       />
 
       {/* Interactive Goal Finish-Line Predictor */}
-      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
+            <h2 className="text-base font-semibold text-slate-950 dark:text-white">
               Goal Finish-Line Predictor
             </h2>
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
               Move the slider to see which month you will reach 100% of your
               chosen savings goal.
             </p>
@@ -1223,10 +1232,14 @@ export function InsightsPanel({
               aria-label="Select savings goal to predict"
               value={selectedGoal.id}
               onChange={(event) => setSelectedGoalId(event.target.value)}
-              className="w-full max-w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none sm:w-auto sm:max-w-[240px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full max-w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none sm:w-auto sm:max-w-[240px] dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:focus:border-zinc-500"
             >
               {goals.map((goal) => (
-                <option key={goal.id} value={goal.id}>
+                <option
+                  key={goal.id}
+                  value={goal.id}
+                  className="bg-white text-slate-950 dark:bg-[#18181B] dark:text-zinc-50"
+                >
                   {goal.name}
                 </option>
               ))}
@@ -1235,13 +1248,13 @@ export function InsightsPanel({
         </div>
 
         {!selectedGoal || !goalPrediction ? (
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-slate-800/40">
+          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5 sm:flex-row sm:items-center dark:border-zinc-800 dark:bg-[#18181B]">
             <div className="flex min-w-0 items-center gap-3">
               <PiggyBank
                 aria-hidden="true"
                 className="h-6 w-6 shrink-0 text-slate-400"
               />
-              <p className="text-sm text-slate-600 dark:text-slate-300">
+              <p className="text-sm text-slate-600 dark:text-zinc-300">
                 No savings goals yet. Create a goal to predict your target
                 finish month.
               </p>
@@ -1249,24 +1262,24 @@ export function InsightsPanel({
             <button
               type="button"
               onClick={onOpenGoals}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
             >
               <span>Create Goal</span>
               <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           </div>
         ) : goalPrediction.isReached ? (
-          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-500/20 dark:bg-[#111114]">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="max-w-full truncate text-sm font-semibold text-slate-950 dark:text-slate-50">
+                <span className="max-w-full truncate text-sm font-semibold text-slate-950 dark:text-white">
                   {selectedGoal.name}
                 </span>
-                <span className="shrink-0 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
+                <span className="shrink-0 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
                   Goal Reached!
                 </span>
               </div>
-              <p className="mt-1 font-mono text-sm text-emerald-900 dark:text-emerald-200">
+              <p className="mt-1 font-mono text-sm text-emerald-900 dark:text-emerald-400">
                 {formatCurrency(selectedGoal.saved_amount, profile.currency)} /{' '}
                 {formatCurrency(selectedGoal.target_amount, profile.currency)}
               </p>
@@ -1274,7 +1287,7 @@ export function InsightsPanel({
             <button
               type="button"
               onClick={onOpenGoals}
-              className="inline-flex shrink-0 self-start items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:self-auto dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+              className="inline-flex shrink-0 self-start items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:self-auto dark:border-emerald-500/20 dark:bg-[#18181B] dark:text-emerald-400"
             >
               <span>Manage Goals</span>
               <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
@@ -1283,39 +1296,39 @@ export function InsightsPanel({
         ) : (
           <div className="mt-4 min-w-0 space-y-4">
             <div className="grid min-w-0 gap-3 sm:grid-cols-3">
-              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.06] dark:bg-[#18181B]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                   Saved So Far
                 </p>
-                <p className="mt-1 font-mono text-lg font-bold text-slate-950 dark:text-slate-50">
+                <p className="mt-1 font-mono text-lg font-bold text-slate-950 dark:text-white">
                   {formatCurrency(selectedGoal.saved_amount, profile.currency)}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
                   {goalPrediction.progressPct}% of{' '}
                   {formatCurrency(selectedGoal.target_amount, profile.currency)}
                 </p>
               </div>
 
-              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.06] dark:bg-[#18181B]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                   Remaining
                 </p>
-                <p className="mt-1 font-mono text-lg font-bold text-slate-950 dark:text-slate-50">
+                <p className="mt-1 font-mono text-lg font-bold text-slate-950 dark:text-white">
                   {formatCurrency(goalPrediction.remaining, profile.currency)}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
                   Needed to reach 100%
                 </p>
               </div>
 
-              <div className="min-w-0 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/30">
-                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-indigo-300">
+              <div className="min-w-0 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 dark:border-white/10 dark:bg-[#18181B]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800 dark:text-zinc-300">
                   Estimated Finish
                 </p>
-                <p className="mt-1 font-mono text-lg font-bold text-indigo-950 dark:text-indigo-200">
+                <p className="mt-1 font-mono text-lg font-bold text-indigo-950 dark:text-white">
                   {goalPrediction.targetMonthYear}
                 </p>
-                <p className="text-xs text-indigo-800/80 dark:text-indigo-300/80">
+                <p className="text-xs text-indigo-800/80 dark:text-zinc-400">
                   ~{goalPrediction.monthsNeeded}{' '}
                   {goalPrediction.monthsNeeded === 1 ? 'month' : 'months'} at{' '}
                   {formatCurrency(monthlySaveRate, profile.currency)}/mo
@@ -1323,15 +1336,15 @@ export function InsightsPanel({
               </div>
             </div>
 
-            <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+            <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/[0.06] dark:bg-[#18181B]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="goal-monthly-slider"
-                  className="text-xs font-semibold text-slate-800 dark:text-slate-200"
+                  className="text-xs font-semibold text-slate-800 dark:text-zinc-200"
                 >
                   Monthly Savings Contribution
                 </label>
-                <span className="font-mono text-sm font-bold text-slate-950 dark:text-slate-50">
+                <span className="font-mono text-sm font-bold text-slate-950 dark:text-white">
                   {formatCurrency(monthlySaveRate, profile.currency)} / month
                 </span>
               </div>
@@ -1345,9 +1358,9 @@ export function InsightsPanel({
                 onChange={(event) =>
                   setMonthlySaveRate(Number(event.target.value))
                 }
-                className="mt-3 w-full accent-slate-900 dark:accent-indigo-500"
+                className="mt-3 w-full accent-slate-900 dark:accent-zinc-100"
               />
-              <div className="mt-1 flex justify-between font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 flex justify-between font-mono text-[11px] text-slate-500 dark:text-zinc-400">
                 <span>₹200</span>
                 <span>₹5,000</span>
                 <span>₹10,000</span>
@@ -1359,33 +1372,33 @@ export function InsightsPanel({
 
       {/* Charts Row: Where Your Money Went + Inflow vs. Outflow Rhythm */}
       <section className="grid min-w-0 max-w-full gap-6 lg:grid-cols-2">
-        <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+              <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
                 Where Your Money Went
               </h2>
-              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
                 Shows what share of this month&apos;s spending went into each
                 category.
               </p>
             </div>
             {analytics.monthlyExpenses > 0 && (
-              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-slate-800 dark:text-zinc-200">
                 {formatCurrency(analytics.monthlyExpenses, profile.currency)}
               </span>
             )}
           </div>
 
           {analytics.sortedCategories.length === 0 ? (
-            <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-slate-700 dark:bg-slate-800/40">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-zinc-800 dark:bg-[#18181B]">
+              <p className="text-sm font-medium text-slate-700 dark:text-zinc-300">
                 No expenses recorded yet this month.
               </p>
               <button
                 type="button"
                 onClick={onQuickAdd}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
                 <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Add Expense</span>
@@ -1426,13 +1439,13 @@ export function InsightsPanel({
                 </ResponsiveContainer>
               </div>
 
-              <ul className="mt-3 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <ul className="mt-3 space-y-2 border-t border-slate-100 pt-3 dark:border-white/[0.08]">
                 {analytics.sortedCategories.map((cat) => (
                   <li
                     key={cat.name}
                     className="flex min-w-0 items-center justify-between gap-2 text-xs"
                   >
-                    <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
+                    <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800 dark:text-zinc-200">
                       <span
                         aria-hidden="true"
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -1440,7 +1453,7 @@ export function InsightsPanel({
                       />
                       <span className="truncate">{cat.name}</span>
                     </span>
-                    <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
+                    <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-white">
                       {formatCurrency(cat.value, profile.currency)} (
                       {cat.percentage}%)
                     </span>
@@ -1451,33 +1464,33 @@ export function InsightsPanel({
           )}
         </div>
 
-        <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
               Money In vs. Money Out
             </h2>
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
               Compares the money you received against what you spent on each day
               this month.
             </p>
           </div>
 
           {analytics.dailyRhythm.length === 0 ? (
-            <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-slate-700 dark:bg-slate-800/40">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-zinc-800 dark:bg-[#18181B]">
+              <p className="text-sm font-medium text-slate-700 dark:text-zinc-300">
                 Add income or expense entries to compare money in vs. money out.
               </p>
               <button
                 type="button"
                 onClick={onQuickAdd}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
                 <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Add Transaction</span>
               </button>
             </div>
           ) : (
-            <div className="mt-4 h-64 w-full min-w-0 max-w-full overflow-hidden">
+            <div className="mt-4 h-64 w-full min-w-0 max-w-full overflow-hidden text-slate-600 dark:text-zinc-300">
               <ResponsiveContainer
                 width="100%"
                 height="100%"
@@ -1491,19 +1504,19 @@ export function InsightsPanel({
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
-                    stroke="#cbd5e1"
-                    opacity={0.5}
+                    stroke="#94a3b8"
+                    opacity={0.3}
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 11, fill: '#475569' }}
+                    tick={{ fontSize: 11, fill: 'currentColor' }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     width={46}
                     tickFormatter={formatAxisRupees}
-                    tick={{ fontSize: 11, fill: '#475569' }}
+                    tick={{ fontSize: 11, fill: 'currentColor' }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -1518,7 +1531,7 @@ export function InsightsPanel({
                       <CurrencyChartTooltip currency={profile.currency} />
                     }
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px', color: '#475569' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', color: 'currentColor' }} />
                   <Bar
                     dataKey="income"
                     name="Money Received"
@@ -1540,34 +1553,34 @@ export function InsightsPanel({
 
       {/* Existing Metrics: Payment Method Mix & Spending Limit Alerts */}
       <section className="grid min-w-0 max-w-full gap-6 lg:grid-cols-2">
-        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
+          <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
             Payment Method Mix
           </h2>
-          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
             Breaks down how much you moved through UPI, cash, cards, and bank
             transfers.
           </p>
           {analytics.methodMix.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-3 text-sm text-slate-600 dark:text-zinc-400">
               No transactions logged yet this month.
             </p>
           ) : (
-            <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="mt-4 divide-y divide-slate-100 dark:divide-white/[0.06]">
               {analytics.methodMix.map(([method, stats]) => (
                 <li
                   key={method}
                   className="flex min-w-0 items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-900 dark:text-slate-100">
+                    <p className="truncate font-medium text-slate-900 dark:text-zinc-100">
                       {PAYMENT_METHOD_LABELS[method]}
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                    <p className="text-xs text-slate-600 dark:text-zinc-400">
                       {stats.count} {stats.count === 1 ? 'entry' : 'entries'}
                     </p>
                   </div>
-                  <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-slate-50">
+                  <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-950 dark:text-white">
                     {formatCurrency(stats.total, profile.currency)}
                   </span>
                 </li>
@@ -1576,11 +1589,11 @@ export function InsightsPanel({
           )}
         </div>
 
-        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+        <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
+          <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
             Spending Limit Alerts
           </h2>
-          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
             Highlights categories where you have already used 80% or more of
             your monthly limit.
           </p>
@@ -1597,8 +1610,8 @@ export function InsightsPanel({
                     key={alert.category_id}
                     className={`flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border px-3 py-2 text-xs font-semibold ${
                       isOver
-                        ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200'
-                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200'
+                        ? 'border-red-200 bg-red-50 text-red-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400'
+                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400'
                     }`}
                   >
                     <span className="min-w-0 truncate">

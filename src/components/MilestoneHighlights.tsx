@@ -38,18 +38,18 @@ export function GoalMilestoneBadges({
     getGoalMilestones(goal);
 
   return (
-    <div className="mt-3 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+    <div className="mt-3 min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-3.5 dark:border-white/[0.06] dark:bg-[#18181B]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Award
             aria-hidden="true"
-            className="h-3.5 w-3.5 text-indigo-700 dark:text-indigo-400"
+            className="h-3.5 w-3.5 text-indigo-700 dark:text-zinc-300"
           />
-          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+          <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
             Milestone Badges ({unlockedCount}/{milestones.length})
           </span>
         </div>
-        <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+        <span className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">
           {nextMilestone
             ? `${formatCurrency(remainingToNext, currency)} left to ${nextMilestone.label} (${nextMilestone.percent}%)`
             : 'All milestones unlocked!'}
@@ -61,9 +61,9 @@ export function GoalMilestoneBadges({
           const isCompleteBadge = step.percent === 100;
           const badgeStyle = step.unlocked
             ? isCompleteBadge
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-200'
-              : 'border-indigo-200 bg-indigo-50 text-indigo-900 dark:border-indigo-800/80 dark:bg-indigo-950/50 dark:text-indigo-200'
-            : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400';
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400'
+              : 'border-indigo-200 bg-indigo-50 text-indigo-900 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-100'
+            : 'border-slate-200 bg-white text-slate-600 dark:border-white/[0.06] dark:bg-[#111114] dark:text-zinc-500';
 
           return (
             <div
@@ -80,13 +80,13 @@ export function GoalMilestoneBadges({
                     className={`h-3.5 w-3.5 shrink-0 ${
                       isCompleteBadge
                         ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-indigo-700 dark:text-indigo-400'
+                        : 'text-indigo-700 dark:text-zinc-200'
                     }`}
                   />
                 ) : (
                   <Lock
                     aria-hidden="true"
-                    className="h-3 w-3 shrink-0 text-slate-400 dark:text-slate-500"
+                    className="h-3 w-3 shrink-0 text-slate-400 dark:text-zinc-500"
                   />
                 )}
               </div>
@@ -97,9 +97,9 @@ export function GoalMilestoneBadges({
                 className={`mt-0.5 truncate font-mono text-[11px] font-bold tabular-nums ${
                   step.unlocked
                     ? isCompleteBadge
-                      ? 'text-emerald-800 dark:text-emerald-300'
-                      : 'text-indigo-800 dark:text-indigo-300'
-                    : 'text-slate-500 dark:text-slate-400'
+                      ? 'text-emerald-800 dark:text-emerald-400'
+                      : 'text-indigo-800 dark:text-zinc-200'
+                    : 'text-slate-500 dark:text-zinc-500'
                 }`}
               >
                 {formatCurrency(step.targetAmount, currency)}
@@ -141,14 +141,14 @@ export function MilestoneCelebrationToast({
       aria-live="polite"
       className="fixed inset-x-4 top-16 z-50 mx-auto max-w-sm md:inset-x-auto md:top-5 md:right-5 md:mx-0 md:w-full"
     >
-      <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 text-slate-900 shadow-lg ring-1 ring-emerald-500/15 dark:border-emerald-800/80 dark:bg-slate-900 dark:text-slate-100">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+      <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 text-slate-900 shadow-lg ring-1 ring-emerald-500/15 dark:border-emerald-500/20 dark:bg-[#111114] dark:text-zinc-50 dark:ring-white/10">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400">
           <Trophy aria-hidden="true" className="h-4 w-4" />
         </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <p className="text-sm font-bold text-slate-950 dark:text-slate-50">
+            <p className="text-sm font-bold text-slate-950 dark:text-white">
               Badge Unlocked!
             </p>
             <Sparkles
@@ -156,12 +156,12 @@ export function MilestoneCelebrationToast({
               className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
             />
           </div>
-          <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+          <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
+            <span className="font-semibold text-emerald-800 dark:text-emerald-400">
               {celebration.badge.label} ({celebration.badge.percent}%)
             </span>{' '}
             reached on {celebration.goalName} —{' '}
-            <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-zinc-100">
               {formatCurrency(
                 celebration.badge.targetAmount,
                 celebration.currency,
@@ -175,7 +175,7 @@ export function MilestoneCelebrationToast({
           type="button"
           onClick={onDismiss}
           aria-label="Close celebration notification"
-          className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
         >
           <X aria-hidden="true" className="h-4 w-4" />
         </button>
@@ -200,31 +200,31 @@ export function ChillMonthlyWinsCard({
   return (
     <section
       aria-label="Chill Monthly Wins"
-      className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900"
+      className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
             <Sparkles aria-hidden="true" className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
               Chill Monthly Wins
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-zinc-400">
               Zero-pressure progress this month — no streaks to break or reset.
             </p>
           </div>
         </div>
-        <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+        <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
           Stress-Free Stats
         </span>
       </div>
 
       <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-[#18181B]">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
               No-Spend Days This Month
             </p>
             <CheckCircle2
@@ -232,35 +232,35 @@ export function ChillMonthlyWinsCard({
               className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
             />
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-950 dark:text-slate-50">
+          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-950 dark:text-white">
             {wins.noSpendDays}{' '}
-            <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+            <span className="text-sm font-semibold text-slate-600 dark:text-zinc-400">
               {wins.noSpendDays === 1 ? 'day' : 'days'}
             </span>
           </p>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
             Out of {wins.elapsedDays}{' '}
             {wins.elapsedDays === 1 ? 'day' : 'days'} elapsed so far — always
             stays in your count.
           </p>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-[#18181B]">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
               Under-Budget Categories
             </p>
             <ShieldCheck
               aria-hidden="true"
-              className="h-4 w-4 shrink-0 text-indigo-700 dark:text-indigo-400"
+              className="h-4 w-4 shrink-0 text-indigo-700 dark:text-zinc-300"
             />
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-950 dark:text-slate-50">
+          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-950 dark:text-white">
             {wins.activeBudgetCount > 0
               ? `${wins.underBudgetCount} of ${wins.activeBudgetCount}`
               : '0 limits'}
           </p>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
             {wins.activeBudgetCount > 0
               ? 'Active budget categories currently below 80% usage.'
               : 'Optional caps below 80% show up here once configured.'}

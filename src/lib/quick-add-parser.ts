@@ -111,12 +111,14 @@ const CATEGORY_SYNONYMS: Array<{ patterns: string[]; categoryHints: string[] }> 
         'power',
         'water bill',
         'gas bill',
+        'bill',
+        'bills',
         'netflix',
         'spotify',
         'subscription',
         'mobile',
       ],
-      categoryHints: ['utilities', 'internet', 'mobile', 'subscriptions'],
+      categoryHints: ['bills', 'utilities', 'internet', 'mobile', 'subscriptions'],
     },
     {
       patterns: [
@@ -136,6 +138,19 @@ const CATEGORY_SYNONYMS: Array<{ patterns: string[]; categoryHints: string[] }> 
     },
     {
       patterns: [
+        'emi',
+        'loan',
+        'loans',
+        'installment',
+        'mortgage',
+        'home loan',
+        'car loan',
+        'bike loan',
+      ],
+      categoryHints: ['emi', 'loans'],
+    },
+    {
+      patterns: [
         'doctor',
         'medicine',
         'pharmacy',
@@ -144,8 +159,13 @@ const CATEGORY_SYNONYMS: Array<{ patterns: string[]; categoryHints: string[] }> 
         'gym',
         'fitness',
         'health',
+        'insurance',
+        'lic',
+        'mediclaim',
+        'premium',
+        'policy',
       ],
-      categoryHints: ['healthcare', 'fitness'],
+      categoryHints: ['health', 'insurance', 'healthcare', 'fitness'],
     },
     {
       patterns: [
@@ -162,15 +182,25 @@ const CATEGORY_SYNONYMS: Array<{ patterns: string[]; categoryHints: string[] }> 
         'outing',
         'party',
       ],
-      categoryHints: ['shopping', 'leisure', 'personal', 'social'],
+      categoryHints: ['shopping', 'personal', 'leisure', 'social'],
     },
     {
-      patterns: ['salary', 'paycheck'],
+      patterns: ['salary', 'paycheck', 'ctc'],
       categoryHints: ['salary'],
     },
     {
-      patterns: ['stipend', 'freelance', 'project', 'payout', 'client'],
-      categoryHints: ['stipend', 'freelance'],
+      patterns: [
+        'stipend',
+        'freelance',
+        'project',
+        'payout',
+        'client',
+        'side income',
+        'consulting',
+        'dividend',
+        'interest',
+      ],
+      categoryHints: ['side income', 'stipend', 'freelance'],
     },
     {
       patterns: ['allowance', 'parents', 'mom', 'dad', 'home', 'pocket'],
@@ -181,8 +211,12 @@ const CATEGORY_SYNONYMS: Array<{ patterns: string[]; categoryHints: string[] }> 
       categoryHints: ['scholarship', 'grants'],
     },
     {
-      patterns: ['bonus', 'reimbursement', 'refund', 'cashback'],
-      categoryHints: ['bonus', 'reimbursements'],
+      patterns: ['reimbursement', 'reimbursements', 'reimburse'],
+      categoryHints: ['reimbursements'],
+    },
+    {
+      patterns: ['bonus', 'incentive', 'incentives', 'appraisal', 'refund', 'cashback'],
+      categoryHints: ['bonus', 'incentives', 'reimbursements'],
     },
   ];
 
@@ -241,7 +275,6 @@ const WALLET_GENERIC_TOKENS = new Set([
   'credit',
   'debit',
   'credited',
-  'savings',
   'primary',
   'main',
 ]);
@@ -561,7 +594,7 @@ export function parseQuickAddWithConfidence(
     );
 
   const isNonTransferPhrase =
-    /\b(credited|received|salary|refund|cashback|bonus)\b/i.test(lower) ||
+    /\b(credited|received|refund|cashback|bonus)\b/i.test(lower) ||
     /\b(gave|paid|sent)\s+to\b/i.test(lower);
 
   if (transferMatch && !isNonTransferPhrase && wallets.length >= 2) {

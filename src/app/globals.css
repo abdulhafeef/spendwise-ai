@@ -23,6 +23,8 @@ html {
 }
 
 .dark {
+  --background: #09090B;
+  --foreground: #fafafa;
   color-scheme: dark;
 }
 
