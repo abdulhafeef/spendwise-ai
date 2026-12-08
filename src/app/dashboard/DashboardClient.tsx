@@ -3,7 +3,9 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
   Banknote,
   Check,
   Landmark,
@@ -49,7 +51,11 @@ import {
   type SavingsReturnTarget,
 } from '@/components/SavingsReturnModal';
 import { SwitchAccountModeModal } from '@/components/SwitchAccountModeModal';
-import { formatCurrency, formatDateLabel } from '@/lib/format';
+import {
+  formatCurrency,
+  formatDateLabel,
+  formatMonthYearLabel,
+} from '@/lib/format';
 import {
   getNewlyUnlockedMilestone,
   type MilestoneStep,
@@ -202,36 +208,55 @@ function computeBudgetProgress(
   return items.sort((a, b) => a.category_name.localeCompare(b.category_name));
 }
 
+const WALLET_VISUAL_STYLES: Record<
+  WalletType,
+  {
+    iconWrap: string;
+    iconClass: string;
+    pillClass: string;
+  }
+> = {
+  cash: {
+    iconWrap:
+      'border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/12',
+    iconClass: 'h-4 w-4 text-emerald-700 dark:text-emerald-400',
+    pillClass:
+      'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400',
+  },
+  bank: {
+    iconWrap:
+      'border-teal-200 bg-teal-50 dark:border-teal-500/20 dark:bg-teal-500/12',
+    iconClass: 'h-4 w-4 text-teal-700 dark:text-teal-300',
+    pillClass:
+      'border-slate-200 bg-white text-slate-600 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-300',
+  },
+  upi: {
+    iconWrap:
+      'border-teal-200 bg-teal-50 dark:border-teal-500/20 dark:bg-teal-500/12',
+    iconClass: 'h-4 w-4 text-teal-700 dark:text-teal-300',
+    pillClass:
+      'border-slate-200 bg-white text-slate-600 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-300',
+  },
+  other: {
+    iconWrap:
+      'border-amber-200 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/12',
+    iconClass: 'h-4 w-4 text-amber-700 dark:text-amber-300',
+    pillClass:
+      'border-slate-200 bg-white text-slate-600 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300',
+  },
+};
+
 function WalletTypeIcon({ type }: { type: WalletType }) {
+  const iconClass = WALLET_VISUAL_STYLES[type].iconClass;
   switch (type) {
     case 'cash':
-      return (
-        <Banknote
-          aria-hidden="true"
-          className="h-4 w-4 text-emerald-700 dark:text-emerald-400"
-        />
-      );
+      return <Banknote aria-hidden="true" className={iconClass} />;
     case 'bank':
-      return (
-        <Landmark
-          aria-hidden="true"
-          className="h-4 w-4 text-indigo-700 dark:text-zinc-200"
-        />
-      );
+      return <Landmark aria-hidden="true" className={iconClass} />;
     case 'upi':
-      return (
-        <Smartphone
-          aria-hidden="true"
-          className="h-4 w-4 text-sky-700 dark:text-zinc-300"
-        />
-      );
+      return <Smartphone aria-hidden="true" className={iconClass} />;
     case 'other':
-      return (
-        <Wallet
-          aria-hidden="true"
-          className="h-4 w-4 text-slate-700 dark:text-zinc-400"
-        />
-      );
+      return <Wallet aria-hidden="true" className={iconClass} />;
   }
 }
 
@@ -438,29 +463,19 @@ function OverviewSection({
       />
 
       <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-slate-950 dark:text-zinc-50">
-                {personaMeta.label} Account Overview
-              </h2>
-              <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300">
-                {profile.currency} (₹)
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
-              Track real wallet balances, monthly inflow/outflow, and savings
-              goals.
-            </p>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-950 dark:text-zinc-50">
+              {personaMeta.label} Account Overview
+            </h2>
+            <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300">
+              {profile.currency} (₹)
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={onQuickAdd}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:text-sm dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
-          >
-            <Plus aria-hidden="true" className="h-4 w-4" />
-            <span>Add Transaction</span>
-          </button>
+          <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
+            Track real wallet balances, monthly inflow/outflow, and savings
+            goals.
+          </p>
         </div>
       </section>
 
@@ -468,15 +483,23 @@ function OverviewSection({
         aria-label="Key metrics"
         className="grid min-w-0 max-w-full gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
-            Total Available Balance
-          </p>
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-emerald-500/25 dark:bg-[#111114] dark:bg-gradient-to-br dark:from-emerald-500/[0.06] dark:via-[#111114] dark:to-[#111114]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-300">
+              Total Available Balance
+            </p>
+            <span
+              aria-hidden="true"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+            </span>
+          </div>
           <p
-            className={`mt-2 font-mono text-2xl font-bold ${
+            className={`mt-2 font-mono text-2xl font-bold tracking-tight tabular-nums ${
               totalWalletBalance < 0
                 ? 'text-red-700 dark:text-rose-400'
-                : 'text-slate-950 dark:text-zinc-50'
+                : 'text-slate-950 dark:text-white'
             }`}
           >
             {formatCurrency(totalWalletBalance, profile.currency)}
@@ -487,11 +510,19 @@ function OverviewSection({
           </p>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
-            Money Received (This Month)
-          </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+        <div className="min-w-0 rounded-xl border border-slate-200 border-t-2 border-t-emerald-500/60 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:border-t-emerald-500/50 dark:bg-[#111114]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
+              Money Received (This Month)
+            </p>
+            <span
+              aria-hidden="true"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400"
+            >
+              <ArrowDownLeft className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2 font-mono text-2xl font-bold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
             {formatCurrency(recordedIncome, profile.currency)}
           </p>
           <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
@@ -501,10 +532,24 @@ function OverviewSection({
         </div>
 
         <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111114]">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
-            Recorded Expenses (This Month)
-          </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-950 dark:text-zinc-50">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
+              Recorded Expenses (This Month)
+            </p>
+            <span
+              aria-hidden="true"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400"
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p
+            className={`mt-2 font-mono text-2xl font-bold tracking-tight tabular-nums ${
+              recordedExpenses > 0
+                ? 'text-rose-700 dark:text-rose-400'
+                : 'text-slate-950 dark:text-zinc-100'
+            }`}
+          >
             {formatCurrency(recordedExpenses, profile.currency)}
           </p>
           <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
@@ -518,16 +563,24 @@ function OverviewSection({
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
               Saved in Goals
             </p>
-            <button
-              type="button"
-              onClick={onOpenGoals}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900 dark:text-zinc-300 dark:hover:text-white"
-            >
-              <span>Goals</span>
-              <ArrowRight aria-hidden="true" className="h-3 w-3" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onOpenGoals}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 dark:text-teal-300 dark:hover:text-teal-200"
+              >
+                <span>Goals</span>
+                <ArrowRight aria-hidden="true" className="h-3 w-3" />
+              </button>
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-300"
+              >
+                <PiggyBank className="h-3.5 w-3.5" />
+              </span>
+            </div>
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold text-indigo-700 dark:text-zinc-100">
+          <p className="mt-2 font-mono text-2xl font-bold tracking-tight tabular-nums text-teal-700 dark:text-teal-300">
             {formatCurrency(totalSavedInGoals, profile.currency)}
           </p>
           <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
@@ -682,24 +735,29 @@ function OverviewSection({
         <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {wallets.map((wallet) => {
             const isEditing = editingWalletId === wallet.id;
+            const walletVisual = WALLET_VISUAL_STYLES[wallet.type];
 
             return (
               <div
                 key={wallet.id}
-                className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-[#18181B]"
+                className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition-colors hover:border-zinc-300 dark:border-white/[0.06] dark:bg-[#18181B] dark:hover:border-white/20"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white dark:border-zinc-800 dark:bg-[#111114]">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${walletVisual.iconWrap}`}
+                    >
                       <WalletTypeIcon type={wallet.type} />
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-950 dark:text-zinc-50">
                         {wallet.name}
                       </p>
-                      <p className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">
+                      <span
+                        className={`mt-0.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-tight ${walletVisual.pillClass}`}
+                      >
                         {WALLET_TYPE_LABELS[wallet.type]}
-                      </p>
+                      </span>
                     </div>
                   </div>
 
@@ -789,7 +847,7 @@ function OverviewSection({
                   </form>
                 ) : (
                   <p
-                    className={`mt-3 font-mono text-lg font-bold ${
+                    className={`mt-3 font-mono text-xl font-semibold tracking-tight tabular-nums ${
                       wallet.balance < 0
                         ? 'text-red-700 dark:text-rose-400'
                         : 'text-slate-950 dark:text-zinc-50'
@@ -2149,7 +2207,7 @@ function BudgetsAndGoalsSection({
               <div className="flex flex-col items-start gap-2 sm:items-end">
                 <div className="text-left sm:text-right">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
-                    Total Limit ({monthStart})
+                    Total Limit ({formatMonthYearLabel(monthStart).toUpperCase()})
                   </p>
                   <p className="mt-1 font-mono text-lg font-bold text-slate-950 sm:text-xl dark:text-zinc-50">
                     <span className={totalStyles.textClass}>
@@ -2251,7 +2309,8 @@ function BudgetsAndGoalsSection({
           {budgetItems.length === 0 ? (
             <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-[#111114]">
               <h3 className="text-sm font-semibold text-slate-950 dark:text-zinc-50">
-                No expense categories found for {monthStart}
+                No expense categories found for{' '}
+                {formatMonthYearLabel(monthStart)}
               </h3>
               <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
                 Add an expense category above to configure its monthly spending
@@ -2831,11 +2890,7 @@ function BudgetsAndGoalsSection({
                       className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800"
                     >
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          isCompleted
-                            ? 'bg-emerald-600 dark:bg-emerald-500'
-                            : 'bg-indigo-600 dark:bg-zinc-200'
-                        }`}
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-300"
                         style={{ width: `${barWidth}%` }}
                       />
                     </div>

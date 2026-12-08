@@ -34,6 +34,7 @@ import {
   type PaymentMethod,
   type SavingsGoalRecord,
   type TransactionRecord,
+  type UserPersona,
   type UserProfile,
   type WalletRecord,
 } from '@/types/finance';
@@ -116,6 +117,54 @@ interface TooltipEntry {
     fill?: string;
     percentage?: number;
   };
+}
+
+interface GoalSliderConfig {
+  min: number;
+  max: number;
+  midpoint: number;
+  step: number;
+  defaultRate: number;
+}
+
+function getGoalSliderConfig(
+  remaining: number,
+  persona: UserPersona,
+): GoalSliderConfig {
+  const safeRemaining = Math.max(0, remaining);
+  if (safeRemaining <= 100000) {
+    const min = 200;
+    const max = 25000;
+    const step = 100;
+    const floorDefault = persona === 'employee' ? 3000 : 1000;
+    const suggested =
+      safeRemaining > 0
+        ? Math.round(safeRemaining / 12 / step) * step
+        : floorDefault;
+    const defaultRate = Math.min(max, Math.max(floorDefault, suggested));
+    return {
+      min,
+      max,
+      midpoint: Math.round((min + max) / 2 / step) * step,
+      step,
+      defaultRate,
+    };
+  }
+
+  const max = Math.min(
+    500000,
+    Math.max(50000, Math.ceil(safeRemaining / 24 / 1000) * 1000),
+  );
+  const step = max >= 150000 ? 1000 : 500;
+  const min = step >= 1000 || safeRemaining > 500000 ? 2000 : 1000;
+  const floorDefault = persona === 'employee' ? 5000 : 2500;
+  const defaultRate = Math.min(
+    max,
+    Math.max(floorDefault, Math.round(safeRemaining / 60 / step) * step),
+  );
+  const midpoint = Math.round((min + max) / 2 / step) * step;
+
+  return { min, max, midpoint, step, defaultRate };
 }
 
 function CurrencyChartTooltip({
@@ -614,8 +663,13 @@ export function InsightsPanel({
     void submitQuestion(questionInput);
   }
 
-  // Quick "Can I Spend This?" check state
-  const [quickSpendInput, setQuickSpendInput] = useState('250');
+  // Quick "Can I Spend This?" check state (persona-aware default)
+  const defaultQuickSpend = profile.persona === 'employee' ? '1500' : '250';
+  const [quickSpendByPersona, setQuickSpendByPersona] = useState<
+    Partial<Record<UserPersona, string>>
+  >({});
+  const quickSpendInput =
+    quickSpendByPersona[profile.persona] ?? defaultQuickSpend;
   const [checkedSpendAmount, setCheckedSpendAmount] = useState<number | null>(
     null,
   );
@@ -703,10 +757,28 @@ export function InsightsPanel({
   const [selectedGoalId, setSelectedGoalId] = useState<string>(
     () => goals[0]?.id ?? '',
   );
-  const [monthlySaveRate, setMonthlySaveRate] = useState<number>(2000);
+  const [customSaveByGoal, setCustomSaveByGoal] = useState<
+    Record<string, { rate: number; text: string }>
+  >({});
 
   const selectedGoal =
     goals.find((g) => g.id === selectedGoalId) ?? goals[0] ?? null;
+
+  const selectedGoalRemaining = selectedGoal
+    ? Math.max(0, selectedGoal.target_amount - selectedGoal.saved_amount)
+    : 0;
+
+  const sliderConfig = useMemo(
+    () => getGoalSliderConfig(selectedGoalRemaining, profile.persona),
+    [selectedGoalRemaining, profile.persona],
+  );
+
+  const activeCustomSave = selectedGoal
+    ? customSaveByGoal[selectedGoal.id]
+    : undefined;
+  const monthlySaveRate = activeCustomSave?.rate ?? sliderConfig.defaultRate;
+  const monthlySaveText =
+    activeCustomSave?.text ?? String(sliderConfig.defaultRate);
 
   const goalPrediction = useMemo(() => {
     if (!selectedGoal) {
@@ -884,12 +956,16 @@ export function InsightsPanel({
                   step="any"
                   value={quickSpendInput}
                   onChange={(event) => {
-                    setQuickSpendInput(event.target.value);
+                    const nextVal = event.target.value;
+                    setQuickSpendByPersona((prev) => ({
+                      ...prev,
+                      [profile.persona]: nextVal,
+                    }));
                     if (quickSpendError) {
                       setQuickSpendError(null);
                     }
                   }}
-                  placeholder="250"
+                  placeholder={defaultQuickSpend}
                   aria-label="Planned spend amount to check"
                   className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-7 font-mono text-sm font-semibold tabular-nums text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-50 dark:placeholder:text-zinc-500"
                 />
@@ -1337,33 +1413,95 @@ export function InsightsPanel({
             </div>
 
             <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/[0.06] dark:bg-[#18181B]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <label
                   htmlFor="goal-monthly-slider"
                   className="text-xs font-semibold text-slate-800 dark:text-zinc-200"
                 >
                   Monthly Savings Contribution
                 </label>
-                <span className="font-mono text-sm font-bold text-slate-950 dark:text-white">
-                  {formatCurrency(monthlySaveRate, profile.currency)} / month
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <div className="relative w-32 sm:w-36">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400"
+                    >
+                      {profile.currency === 'INR' ? '₹' : profile.currency}
+                    </span>
+                    <input
+                      id="goal-monthly-input"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      step={sliderConfig.step}
+                      aria-label="Exact monthly savings contribution"
+                      value={monthlySaveText}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        const parsed = Number(raw);
+                        setCustomSaveByGoal((prev) => ({
+                          ...prev,
+                          [selectedGoal.id]: {
+                            rate:
+                              Number.isFinite(parsed) && parsed > 0
+                                ? Math.round(parsed)
+                                : monthlySaveRate,
+                            text: raw,
+                          },
+                        }));
+                      }}
+                      onBlur={() => {
+                        const parsed = Number(monthlySaveText);
+                        if (!Number.isFinite(parsed) || parsed <= 0) {
+                          setCustomSaveByGoal((prev) => ({
+                            ...prev,
+                            [selectedGoal.id]: {
+                              rate: monthlySaveRate,
+                              text: String(monthlySaveRate),
+                            },
+                          }));
+                        }
+                      }}
+                      className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-6 font-mono text-sm font-bold tabular-nums text-slate-950 focus:border-slate-900 focus:outline-none dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-50 dark:focus:border-zinc-500"
+                    />
+                  </div>
+                  <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+                    / month
+                  </span>
+                </div>
               </div>
               <input
                 id="goal-monthly-slider"
                 type="range"
-                min={200}
-                max={10000}
-                step={100}
-                value={monthlySaveRate}
-                onChange={(event) =>
-                  setMonthlySaveRate(Number(event.target.value))
-                }
+                min={sliderConfig.min}
+                max={sliderConfig.max}
+                step={sliderConfig.step}
+                value={Math.min(
+                  sliderConfig.max,
+                  Math.max(sliderConfig.min, monthlySaveRate),
+                )}
+                onChange={(event) => {
+                  const nextRate = Number(event.target.value);
+                  setCustomSaveByGoal((prev) => ({
+                    ...prev,
+                    [selectedGoal.id]: {
+                      rate: nextRate,
+                      text: String(nextRate),
+                    },
+                  }));
+                }}
                 className="mt-3 w-full accent-slate-900 dark:accent-zinc-100"
               />
               <div className="mt-1 flex justify-between font-mono text-[11px] text-slate-500 dark:text-zinc-400">
-                <span>₹200</span>
-                <span>₹5,000</span>
-                <span>₹10,000</span>
+                <span>
+                  {formatCurrency(sliderConfig.min, profile.currency)}
+                </span>
+                <span>
+                  {formatCurrency(sliderConfig.midpoint, profile.currency)}
+                </span>
+                <span>
+                  {formatCurrency(sliderConfig.max, profile.currency)}
+                </span>
               </div>
             </div>
           </div>
@@ -1535,14 +1673,16 @@ export function InsightsPanel({
                   <Bar
                     dataKey="income"
                     name="Money Received"
-                    fill="#059669"
-                    radius={[4, 4, 0, 0]}
+                    fill="#10b981"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={40}
                   />
                   <Bar
                     dataKey="expense"
                     name="Expenses"
-                    fill="#dc2626"
-                    radius={[4, 4, 0, 0]}
+                    fill="#f43f5e"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={40}
                   />
                 </BarChart>
               </ResponsiveContainer>

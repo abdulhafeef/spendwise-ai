@@ -118,12 +118,18 @@ export function AppShell({
                     event.preventDefault();
                     onSectionChange(item.id);
                   }}
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors ${
                     isActive
                       ? 'bg-slate-900 text-white dark:border dark:border-white/10 dark:bg-zinc-800 dark:text-white'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100'
                   }`}
                 >
+                  <span
+                    aria-hidden="true"
+                    className={`h-4 w-1 shrink-0 rounded-full transition-colors ${
+                      isActive ? 'bg-emerald-400' : 'bg-transparent'
+                    }`}
+                  />
                   <NavIcon section={item.id} />
                   <span>{item.label}</span>
                 </a>
@@ -151,7 +157,13 @@ export function AppShell({
               <dt className="text-slate-600 dark:text-zinc-400">
                 Available Balance
               </dt>
-              <dd className="font-mono font-semibold text-slate-950 dark:text-zinc-50">
+              <dd
+                className={`font-mono font-semibold tabular-nums ${
+                  totalWalletBalance < 0
+                    ? 'text-red-700 dark:text-rose-400'
+                    : 'text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
                 {formatCurrency(totalWalletBalance, currency)}
               </dd>
             </div>

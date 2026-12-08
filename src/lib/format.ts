@@ -52,3 +52,20 @@ export function formatDateLabel(isoDate: string): string {
     timeZone: 'UTC',
   }).format(utcDate);
 }
+
+export function formatMonthYearLabel(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(isoDate);
+  if (!match) {
+    return isoDate;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const utcDate = new Date(Date.UTC(year, month - 1, 1));
+
+  return new Intl.DateTimeFormat('en-IN', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(utcDate);
+}
