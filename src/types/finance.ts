@@ -1,6 +1,12 @@
 export type UserPersona = 'student' | 'employee';
 
-export type TransactionType = 'income' | 'expense';
+export type CategoryKind = 'income' | 'expense';
+
+export type TransactionType = 'income' | 'expense' | 'transfer';
+
+export type IouDirection = 'owed_to_me' | 'i_owe';
+
+export type IouStatus = 'pending' | 'settled';
 
 export type PaymentMethod =
   | 'upi'
@@ -39,7 +45,7 @@ export const WALLET_TYPE_LABELS: Record<WalletType, string> = {
 export interface CategoryPreset {
   id: string;
   name: string;
-  kind: TransactionType;
+  kind: CategoryKind;
   color: string;
 }
 
@@ -68,7 +74,7 @@ export interface UserProfile {
 export interface CategoryRecord {
   id: string;
   name: string;
-  kind: TransactionType;
+  kind: CategoryKind;
   color: string;
 }
 
@@ -91,17 +97,46 @@ export interface WalletRecord {
 
 export interface TransactionRecord {
   id: string;
-  category_id: string;
+  category_id: string | null;
   category_name: string;
   category_color: string;
   wallet_id: string | null;
   wallet_name: string | null;
+  to_wallet_id: string | null;
+  to_wallet_name: string | null;
   kind: TransactionType;
   amount: number;
   payment_method: PaymentMethod;
   note: string | null;
   occurred_on: string;
   created_at: string;
+}
+
+export interface IouRecord {
+  id: string;
+  friend_name: string;
+  amount: number;
+  direction: IouDirection;
+  note: string | null;
+  status: IouStatus;
+  settled_wallet_id: string | null;
+  settled_wallet_name: string | null;
+  settled_at: string | null;
+  created_at: string;
+}
+
+export interface QuickAddParsedTransaction {
+  type: TransactionType;
+  amount: number;
+  categoryId: string | null;
+  categoryName: string | null;
+  walletId: string | null;
+  walletName: string | null;
+  toWalletId: string | null;
+  toWalletName: string | null;
+  paymentMethod: PaymentMethod;
+  note: string;
+  source: 'gemini' | 'fallback';
 }
 
 export interface SavingsGoalRecord {

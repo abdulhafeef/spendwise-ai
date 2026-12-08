@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
@@ -32,9 +32,27 @@ import {
 } from '@/app/dashboard/actions';
 import { AddTransactionModal } from '@/components/AddTransactionModal';
 import { AppShell, type NavSection } from '@/components/AppShell';
+import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
+import { FriendIousPanel } from '@/components/FriendIousPanel';
 import { InlineAddCategoryForm } from '@/components/InlineAddCategoryForm';
 import { InsightsPanel } from '@/components/InsightsPanel';
+import {
+  ChillMonthlyWinsCard,
+  GoalMilestoneBadges,
+  MilestoneCelebrationToast,
+  type MilestoneCelebrationData,
+} from '@/components/MilestoneHighlights';
+import { QuickAddBar } from '@/components/QuickAddBar';
+import {
+  SavingsReturnModal,
+  SavingsReturnToast,
+  type SavingsReturnTarget,
+} from '@/components/SavingsReturnModal';
 import { formatCurrency, formatDateLabel } from '@/lib/format';
+import {
+  getNewlyUnlockedMilestone,
+  type MilestoneStep,
+} from '@/lib/milestones';
 import { PERSONA_PRESETS } from '@/lib/persona-presets';
 import {
   PAYMENT_METHOD_LABELS,
@@ -43,6 +61,8 @@ import {
   type BudgetWithCategory,
   type CategoryRecord,
   type GoalContributionRecord,
+  type IouRecord,
+  type QuickAddParsedTransaction,
   type SavingsGoalRecord,
   type TransactionRecord,
   type TransactionType,
@@ -52,6 +72,7 @@ import {
 } from '@/types/finance';
 
 type BudgetsSubTab = 'limits' | 'goals';
+type TransactionsSubTab = 'transactions' | 'ious';
 
 interface DashboardClientProps {
   profile: UserProfile;
@@ -61,6 +82,7 @@ interface DashboardClientProps {
   wallets: WalletRecord[];
   goals: SavingsGoalRecord[];
   contributions: GoalContributionRecord[];
+  ious: IouRecord[];
   monthStart: string;
   todayDate: string;
   userEmail: string;
@@ -118,7 +140,7 @@ function computeBudgetProgress(
 ): BudgetProgressItem[] {
   const spentByCategory = new Map<string, number>();
   for (const tx of transactions) {
-    if (tx.kind === 'expense') {
+    if (tx.kind === 'expense' && tx.category_id) {
       spentByCategory.set(
         tx.category_id,
         (spentByCategory.get(tx.category_id) ?? 0) + tx.amount,
@@ -193,22 +215,30 @@ function OverviewSection({
   profile,
   categories,
   budgets,
+  budgetProgress,
   transactions,
   wallets,
   goals,
+  todayDate,
   onNavigate,
   onOpenGoals,
   onQuickAdd,
+  onEditQuickAdd,
+  onDeletedNotice,
 }: {
   profile: UserProfile;
   categories: CategoryRecord[];
   budgets: BudgetWithCategory[];
+  budgetProgress: BudgetProgressItem[];
   transactions: TransactionRecord[];
   wallets: WalletRecord[];
   goals: SavingsGoalRecord[];
+  todayDate: string;
   onNavigate: (section: NavSection) => void;
   onOpenGoals: () => void;
   onQuickAdd: () => void;
+  onEditQuickAdd: (parsed: QuickAddParsedTransaction) => void;
+  onDeletedNotice: (message: string) => void;
 }) {
   const router = useRouter();
   const [showAddWallet, setShowAddWallet] = useState(false);
@@ -222,10 +252,12 @@ function OverviewSection({
   const [walletBalanceInput, setWalletBalanceInput] = useState('');
   const [walletEditError, setWalletEditError] = useState<string | null>(null);
   const [isSavingWallet, setIsSavingWallet] = useState(false);
-  const [deletingWalletId, setDeletingWalletId] = useState<string | null>(null);
-  const [walletActionError, setWalletActionError] = useState<string | null>(
-    null,
-  );
+  const [deleteTargetWallet, setDeleteTargetWallet] =
+    useState<WalletRecord | null>(null);
+  const [deleteWalletModalError, setDeleteWalletModalError] = useState<
+    string | null
+  >(null);
+  const [isDeletingWallet, setIsDeletingWallet] = useState(false);
 
   const [showAddCategory, setShowAddCategory] = useState(false);
 
@@ -249,12 +281,16 @@ function OverviewSection({
     if (tx.kind === 'income') {
       recordedIncome += tx.amount;
       incomeCount += 1;
-    } else {
+    } else if (tx.kind === 'expense') {
       recordedExpenses += tx.amount;
       expenseCount += 1;
     }
   }
 
+  const primaryGoal =
+    goals.find((goal) => goal.saved_amount < goal.target_amount) ??
+    goals[0] ??
+    null;
   const recentTransactions = transactions.slice(0, 5);
   const incomeCategories = categories.filter((c) => c.kind === 'income');
   const expenseCategories = categories.filter((c) => c.kind === 'expense');
@@ -304,7 +340,6 @@ function OverviewSection({
     setEditingWalletId(wallet.id);
     setWalletBalanceInput(String(wallet.balance));
     setWalletEditError(null);
-    setWalletActionError(null);
   }
 
   async function handleSaveWalletBalance(
@@ -338,26 +373,45 @@ function OverviewSection({
     }
   }
 
-  async function handleDeleteWallet(walletId: string) {
-    setWalletActionError(null);
-    setDeletingWalletId(walletId);
+  function requestDeleteWallet(wallet: WalletRecord) {
+    setDeleteWalletModalError(null);
+    setDeleteTargetWallet(wallet);
+  }
+
+  async function handleConfirmDeleteWallet() {
+    if (!deleteTargetWallet) {
+      return;
+    }
+    setDeleteWalletModalError(null);
+    setIsDeletingWallet(true);
     try {
-      const result = await deleteWallet(walletId);
+      const result = await deleteWallet(deleteTargetWallet.id);
       if (!result.ok) {
-        setWalletActionError(result.error ?? 'Could not delete wallet.');
-        setDeletingWalletId(null);
+        setDeleteWalletModalError(result.error ?? 'Could not delete wallet.');
+        setIsDeletingWallet(false);
         return;
       }
-      setDeletingWalletId(null);
+      const deletedName = deleteTargetWallet.name;
+      setDeleteTargetWallet(null);
+      setIsDeletingWallet(false);
+      onDeletedNotice(`Wallet "${deletedName}" deleted`);
       router.refresh();
     } catch {
-      setWalletActionError('Unable to delete wallet. Please try again.');
-      setDeletingWalletId(null);
+      setDeleteWalletModalError('Unable to delete wallet. Please try again.');
+      setIsDeletingWallet(false);
     }
   }
 
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
+      <QuickAddBar
+        wallets={wallets}
+        categories={categories}
+        currency={profile.currency}
+        defaultDate={todayDate}
+        onEditParsed={onEditQuickAdd}
+      />
+
       <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -594,19 +648,9 @@ function OverviewSection({
           </form>
         )}
 
-        {walletActionError && (
-          <p
-            role="alert"
-            className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
-          >
-            {walletActionError}
-          </p>
-        )}
-
         <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {wallets.map((wallet) => {
             const isEditing = editingWalletId === wallet.id;
-            const isDeleting = deletingWalletId === wallet.id;
 
             return (
               <div
@@ -641,8 +685,8 @@ function OverviewSection({
                       {wallets.length > 1 && (
                         <button
                           type="button"
-                          disabled={deletingWalletId !== null}
-                          onClick={() => handleDeleteWallet(wallet.id)}
+                          disabled={isDeletingWallet}
+                          onClick={() => requestDeleteWallet(wallet)}
                           aria-label={`Delete ${wallet.name}`}
                           className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                         >
@@ -718,9 +762,7 @@ function OverviewSection({
                       wallet.balance < 0 ? 'text-red-700' : 'text-slate-950'
                     }`}
                   >
-                    {isDeleting
-                      ? 'Removing...'
-                      : formatCurrency(wallet.balance, profile.currency)}
+                    {formatCurrency(wallet.balance, profile.currency)}
                   </p>
                 )}
               </div>
@@ -837,9 +879,12 @@ function OverviewSection({
             <ul className="mt-4 divide-y divide-slate-200">
               {recentTransactions.map((tx) => {
                 const isIncome = tx.kind === 'income';
+                const isTransfer = tx.kind === 'transfer';
                 const isOtherWithNote =
+                  !isTransfer &&
                   tx.category_name.trim().toLowerCase() === 'other' &&
                   Boolean(tx.note);
+                const transferRoute = `${tx.wallet_name ?? 'Wallet'} → ${tx.to_wallet_name ?? 'Wallet'}`;
                 return (
                   <li
                     key={tx.id}
@@ -852,25 +897,42 @@ function OverviewSection({
                         style={{ backgroundColor: tx.category_color }}
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-950">
-                          {isOtherWithNote
-                            ? `Other — ${tx.note}`
-                            : tx.category_name}
-                        </p>
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <p className="max-w-full truncate text-sm font-semibold text-slate-950">
+                            {isTransfer
+                              ? transferRoute
+                              : isOtherWithNote
+                                ? `Other — ${tx.note}`
+                                : tx.category_name}
+                          </p>
+                          {isTransfer && (
+                            <span className="shrink-0 rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
+                              Transfer
+                            </span>
+                          )}
+                        </div>
                         <p className="truncate text-xs text-slate-600">
-                          {tx.wallet_name ? `${tx.wallet_name} · ` : ''}
+                          {!isTransfer && tx.wallet_name
+                            ? `${tx.wallet_name} · `
+                            : ''}
                           {!isOtherWithNote && tx.note ? `${tx.note} · ` : ''}
-                          {PAYMENT_METHOD_LABELS[tx.payment_method]} ·{' '}
+                          {!isTransfer
+                            ? `${PAYMENT_METHOD_LABELS[tx.payment_method]} · `
+                            : ''}
                           {formatDateLabel(tx.occurred_on)}
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 font-mono text-sm font-bold ${
-                        isIncome ? 'text-emerald-700' : 'text-red-700'
+                      className={`shrink-0 font-mono text-sm font-bold tabular-nums ${
+                        isTransfer
+                          ? 'text-slate-800'
+                          : isIncome
+                            ? 'text-emerald-700'
+                            : 'text-red-700'
                       }`}
                     >
-                      {isIncome ? '+' : '-'}
+                      {isTransfer ? '' : isIncome ? '+' : '-'}
                       {formatCurrency(tx.amount, profile.currency)}
                     </span>
                   </li>
@@ -880,6 +942,75 @@ function OverviewSection({
           )}
         </div>
       </section>
+
+      {primaryGoal && (
+        <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold text-slate-950">
+                  Savings Goal Milestones · {primaryGoal.name}
+                </h3>
+                <span className="font-mono text-xs font-semibold text-indigo-700">
+                  {formatCurrency(primaryGoal.saved_amount, profile.currency)}{' '}
+                  / {formatCurrency(primaryGoal.target_amount, profile.currency)}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Celebrate steady progress along your active savings target.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenGoals}
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+            >
+              <span>All Goals ({goals.length})</span>
+              <ArrowRight aria-hidden="true" className="h-3 w-3" />
+            </button>
+          </div>
+          <GoalMilestoneBadges
+            goal={primaryGoal}
+            currency={profile.currency}
+          />
+        </section>
+      )}
+
+      <ChillMonthlyWinsCard
+        transactions={transactions}
+        budgetProgress={budgetProgress}
+        todayDate={todayDate}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={deleteTargetWallet !== null}
+        title="Delete Wallet?"
+        message={
+          deleteTargetWallet
+            ? `Are you sure you want to delete "${deleteTargetWallet.name}" (Current balance: ${formatCurrency(
+                deleteTargetWallet.balance,
+                profile.currency,
+              )})? This action cannot be undone.`
+            : ''
+        }
+        warningNote={
+          deleteTargetWallet && deleteTargetWallet.balance > 0
+            ? `${formatCurrency(
+                deleteTargetWallet.balance,
+                profile.currency,
+              )} will be removed from Total Available Balance.`
+            : null
+        }
+        isDeleting={isDeletingWallet}
+        error={deleteWalletModalError}
+        onCancel={() => {
+          if (!isDeletingWallet) {
+            setDeleteTargetWallet(null);
+            setDeleteWalletModalError(null);
+          }
+        }}
+        onConfirm={handleConfirmDeleteWallet}
+      />
     </div>
   );
 }
@@ -888,33 +1019,56 @@ function TransactionsSection({
   profile,
   categories,
   transactions,
+  wallets,
+  ious,
+  todayDate,
+  activeSubTab,
+  onSubTabChange,
   onQuickAdd,
+  onEditQuickAdd,
+  onDeletedNotice,
 }: {
   profile: UserProfile;
   categories: CategoryRecord[];
   transactions: TransactionRecord[];
+  wallets: WalletRecord[];
+  ious: IouRecord[];
+  todayDate: string;
+  activeSubTab: TransactionsSubTab;
+  onSubTabChange: (tab: TransactionsSubTab) => void;
   onQuickAdd: () => void;
+  onEditQuickAdd: (parsed: QuickAddParsedTransaction) => void;
+  onDeletedNotice: (message: string) => void;
 }) {
   const router = useRouter();
   const [kindFilter, setKindFilter] = useState<'all' | TransactionType>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteTargetTx, setDeleteTargetTx] =
+    useState<TransactionRecord | null>(null);
+  const [deleteTxModalError, setDeleteTxModalError] = useState<string | null>(
+    null,
+  );
+  const [isDeletingTx, setIsDeletingTx] = useState(false);
+
+  const pendingIouCount = ious.filter((iou) => iou.status === 'pending').length;
 
   const visibleCategoryOptions =
     kindFilter === 'all'
       ? categories
-      : categories.filter((c) => c.kind === kindFilter);
+      : kindFilter === 'transfer'
+        ? []
+        : categories.filter((c) => c.kind === kindFilter);
 
   function handleKindFilterChange(nextKind: 'all' | TransactionType) {
     setKindFilter(nextKind);
     if (
       nextKind !== 'all' &&
       categoryFilter !== 'all' &&
-      !categories.some(
-        (c) => c.id === categoryFilter && c.kind === nextKind,
-      )
+      (nextKind === 'transfer' ||
+        !categories.some(
+          (c) => c.id === categoryFilter && c.kind === nextKind,
+        ))
     ) {
       setCategoryFilter('all');
     }
@@ -934,11 +1088,15 @@ function TransactionsSection({
       const methodText =
         PAYMENT_METHOD_LABELS[tx.payment_method].toLowerCase();
       const walletText = (tx.wallet_name ?? '').toLowerCase();
+      const toWalletText = (tx.to_wallet_name ?? '').toLowerCase();
+      const typeText = tx.kind.toLowerCase();
       if (
         !noteText.includes(normalizedQuery) &&
         !categoryText.includes(normalizedQuery) &&
         !methodText.includes(normalizedQuery) &&
-        !walletText.includes(normalizedQuery)
+        !walletText.includes(normalizedQuery) &&
+        !toWalletText.includes(normalizedQuery) &&
+        !typeText.includes(normalizedQuery)
       ) {
         return false;
       }
@@ -947,62 +1105,152 @@ function TransactionsSection({
   });
 
   const filteredNet = filteredTransactions.reduce(
-    (sum, tx) => (tx.kind === 'income' ? sum + tx.amount : sum - tx.amount),
+    (sum, tx) =>
+      tx.kind === 'income'
+        ? sum + tx.amount
+        : tx.kind === 'expense'
+          ? sum - tx.amount
+          : sum,
     0,
   );
 
-  async function handleDelete(transactionId: string) {
-    setDeleteError(null);
-    setDeletingId(transactionId);
+  function requestDeleteTransaction(tx: TransactionRecord) {
+    setDeleteTxModalError(null);
+    setDeleteTargetTx(tx);
+  }
+
+  async function handleConfirmDeleteTransaction() {
+    if (!deleteTargetTx) {
+      return;
+    }
+    setDeleteTxModalError(null);
+    setIsDeletingTx(true);
     try {
-      const result = await deleteTransaction(transactionId);
+      const result = await deleteTransaction(deleteTargetTx.id);
       if (!result.ok) {
-        setDeleteError(result.error ?? 'Could not delete transaction.');
-        setDeletingId(null);
+        setDeleteTxModalError(result.error ?? 'Could not delete transaction.');
+        setIsDeletingTx(false);
         return;
       }
-      setDeletingId(null);
+      setDeleteTargetTx(null);
+      setIsDeletingTx(false);
+      onDeletedNotice('Transaction deleted & wallet balance updated');
       router.refresh();
     } catch {
-      setDeleteError('Unable to delete transaction. Please try again.');
-      setDeletingId(null);
+      setDeleteTxModalError(
+        'Unable to delete transaction. Please try again.',
+      );
+      setIsDeletingTx(false);
     }
+  }
+
+  function buildTransactionDeleteMessage(tx: TransactionRecord): string {
+    const typeLabel =
+      tx.kind === 'transfer'
+        ? 'transfer'
+        : tx.kind === 'income'
+          ? 'income'
+          : 'expense';
+    const detailLabel =
+      tx.kind === 'transfer'
+        ? `${tx.wallet_name ?? 'Wallet'} → ${tx.to_wallet_name ?? 'Wallet'}${
+            tx.note ? ` · ${tx.note}` : ''
+          }`
+        : `${tx.category_name}${tx.note ? ` · ${tx.note}` : ''}`;
+    return `Are you sure you want to delete this ${typeLabel} of ${formatCurrency(
+      tx.amount,
+      profile.currency,
+    )} (${detailLabel})? Your wallet balance will be automatically adjusted back.`;
   }
 
   return (
     <div className="min-w-0 max-w-full space-y-5 overflow-x-hidden">
-      <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div
-            role="group"
-            aria-label="Filter by transaction type"
-            className="inline-flex w-full rounded-lg border border-slate-200 bg-slate-100 p-1 md:w-auto"
-          >
-            {(['all', 'expense', 'income'] as const).map((option) => {
-              const isSelected = kindFilter === option;
-              const label =
-                option === 'all'
-                  ? 'All'
-                  : option === 'expense'
-                    ? 'Expense'
-                    : 'Income';
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => handleKindFilterChange(option)}
-                  className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors md:flex-none sm:text-sm ${
-                    isSelected
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:text-slate-950'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+      <div
+        role="tablist"
+        aria-label="Transactions and Friend IOUs"
+        className="inline-flex w-full max-w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubTab === 'transactions'}
+          onClick={() => onSubTabChange('transactions')}
+          className={`min-h-[44px] min-w-0 flex-1 rounded-lg px-3 py-2 text-center text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm ${
+            activeSubTab === 'transactions'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-700 hover:text-slate-950'
+          }`}
+        >
+          Transactions ({transactions.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubTab === 'ious'}
+          onClick={() => onSubTabChange('ious')}
+          className={`min-h-[44px] min-w-0 flex-1 rounded-lg px-3 py-2 text-center text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm ${
+            activeSubTab === 'ious'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-700 hover:text-slate-950'
+          }`}
+        >
+          Friend IOUs ({pendingIouCount})
+        </button>
+      </div>
+
+      {activeSubTab === 'ious' ? (
+        <FriendIousPanel
+          ious={ious}
+          wallets={wallets}
+          currency={profile.currency}
+          onDeleted={onDeletedNotice}
+        />
+      ) : (
+        <div className="min-w-0 max-w-full space-y-5">
+          <QuickAddBar
+            wallets={wallets}
+            categories={categories}
+            currency={profile.currency}
+            defaultDate={todayDate}
+            onEditParsed={onEditQuickAdd}
+          />
+
+          <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+            <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div
+                role="group"
+                aria-label="Filter by transaction type"
+                className="grid w-full grid-cols-4 rounded-lg border border-slate-200 bg-slate-100 p-1 md:inline-flex md:w-auto"
+              >
+                {(['all', 'expense', 'income', 'transfer'] as const).map(
+                  (option) => {
+                    const isSelected = kindFilter === option;
+                    const label =
+                      option === 'all'
+                        ? 'All'
+                        : option === 'expense'
+                          ? 'Expense'
+                          : option === 'income'
+                            ? 'Income'
+                            : 'Transfer';
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => handleKindFilterChange(option)}
+                        className={`min-w-0 rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors md:px-3 sm:text-sm ${
+                          isSelected
+                            ? 'bg-slate-900 text-white'
+                            : 'text-slate-700 hover:text-slate-950'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  },
+                )}
+              </div>
 
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center md:flex-1 md:justify-end">
             <select
@@ -1061,15 +1309,6 @@ function TransactionsSection({
         </div>
       </section>
 
-      {deleteError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
-        >
-          {deleteError}
-        </div>
-      )}
-
       {transactions.length === 0 ? (
         <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <h2 className="text-base font-semibold text-slate-950">
@@ -1114,10 +1353,13 @@ function TransactionsSection({
           <ul className="divide-y divide-slate-200">
             {filteredTransactions.map((tx) => {
               const isIncome = tx.kind === 'income';
-              const isDeleting = deletingId === tx.id;
+              const isTransfer = tx.kind === 'transfer';
               const isOtherWithNote =
+                !isTransfer &&
                 tx.category_name.trim().toLowerCase() === 'other' &&
                 Boolean(tx.note);
+              const transferRoute = `${tx.wallet_name ?? 'Wallet'} → ${tx.to_wallet_name ?? 'Wallet'}`;
+
               return (
                 <li
                   key={tx.id}
@@ -1132,17 +1374,27 @@ function TransactionsSection({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="max-w-full truncate text-sm font-semibold text-slate-950">
-                          {isOtherWithNote
-                            ? `Other — ${tx.note}`
-                            : tx.category_name}
+                          {isTransfer
+                            ? transferRoute
+                            : isOtherWithNote
+                              ? `Other — ${tx.note}`
+                              : tx.category_name}
                         </span>
-                        <span className="max-w-full truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                          {PAYMENT_METHOD_LABELS[tx.payment_method]}
-                        </span>
-                        {tx.wallet_name && (
-                          <span className="max-w-full truncate rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
-                            {tx.wallet_name}
+                        {isTransfer ? (
+                          <span className="max-w-full truncate rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+                            Transfer
                           </span>
+                        ) : (
+                          <>
+                            <span className="max-w-full truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                              {PAYMENT_METHOD_LABELS[tx.payment_method]}
+                            </span>
+                            {tx.wallet_name && (
+                              <span className="max-w-full truncate rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                                {tx.wallet_name}
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-slate-600">
@@ -1154,22 +1406,28 @@ function TransactionsSection({
 
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2 sm:justify-end sm:border-t-0 sm:pt-0">
                     <span
-                      className={`font-mono text-sm font-bold sm:text-base ${
-                        isIncome ? 'text-emerald-700' : 'text-red-700'
+                      className={`font-mono text-sm font-bold tabular-nums sm:text-base ${
+                        isTransfer
+                          ? 'text-slate-800'
+                          : isIncome
+                            ? 'text-emerald-700'
+                            : 'text-red-700'
                       }`}
                     >
-                      {isIncome ? '+' : '-'}
+                      {isTransfer ? '' : isIncome ? '+' : '-'}
                       {formatCurrency(tx.amount, profile.currency)}
                     </span>
                     <button
                       type="button"
-                      disabled={deletingId !== null}
-                      onClick={() => handleDelete(tx.id)}
-                      aria-label={`Delete ${tx.category_name} transaction`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      disabled={isDeletingTx}
+                      onClick={() => requestDeleteTransaction(tx)}
+                      aria-label={`Delete ${
+                        isTransfer ? transferRoute : tx.category_name
+                      } transaction`}
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                      <span>{isDeleting ? 'Deleting...' : 'Delete'}</span>
+                      <span>Delete</span>
                     </button>
                   </div>
                 </li>
@@ -1178,6 +1436,25 @@ function TransactionsSection({
           </ul>
         </section>
       )}
+        </div>
+      )}
+
+      <ConfirmDeleteModal
+        isOpen={deleteTargetTx !== null}
+        title="Delete Transaction?"
+        message={
+          deleteTargetTx ? buildTransactionDeleteMessage(deleteTargetTx) : ''
+        }
+        isDeleting={isDeletingTx}
+        error={deleteTxModalError}
+        onCancel={() => {
+          if (!isDeletingTx) {
+            setDeleteTargetTx(null);
+            setDeleteTxModalError(null);
+          }
+        }}
+        onConfirm={handleConfirmDeleteTransaction}
+      />
     </div>
   );
 }
@@ -1194,6 +1471,8 @@ function BudgetsAndGoalsSection({
   todayDate,
   activeSubTab,
   onSubTabChange,
+  onBadgeUnlocked,
+  onSavingsReturned,
 }: {
   profile: UserProfile;
   categories: CategoryRecord[];
@@ -1206,6 +1485,8 @@ function BudgetsAndGoalsSection({
   todayDate: string;
   activeSubTab: BudgetsSubTab;
   onSubTabChange: (tab: BudgetsSubTab) => void;
+  onBadgeUnlocked: (payload: { goalName: string; badge: MilestoneStep }) => void;
+  onSavingsReturned: (message: string) => void;
 }) {
   const router = useRouter();
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
@@ -1245,8 +1526,13 @@ function BudgetsAndGoalsSection({
   const [contribNote, setContribNote] = useState('');
   const [contribError, setContribError] = useState<string | null>(null);
   const [isSavingContrib, setIsSavingContrib] = useState(false);
-  const [deletingGoalId, setDeletingGoalId] = useState<string | null>(null);
   const [goalActionError, setGoalActionError] = useState<string | null>(null);
+  const [deleteEmptyGoal, setDeleteEmptyGoal] =
+    useState<SavingsGoalRecord | null>(null);
+  const [deleteEmptyGoalError, setDeleteEmptyGoalError] = useState<
+    string | null
+  >(null);
+  const [isDeletingEmptyGoal, setIsDeletingEmptyGoal] = useState(false);
 
   const [editingContribId, setEditingContribId] = useState<string | null>(null);
   const [editContribAmount, setEditContribAmount] = useState('');
@@ -1254,9 +1540,11 @@ function BudgetsAndGoalsSection({
   const [editContribNote, setEditContribNote] = useState('');
   const [editContribError, setEditContribError] = useState<string | null>(null);
   const [isSavingContribEdit, setIsSavingContribEdit] = useState(false);
-  const [deletingContribId, setDeletingContribId] = useState<string | null>(
+  const [returnTarget, setReturnTarget] = useState<SavingsReturnTarget | null>(
     null,
   );
+  const [returnModalError, setReturnModalError] = useState<string | null>(null);
+  const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
 
   const personaLabel = PERSONA_PRESETS[profile.persona].label;
   const budgetItems = computeBudgetProgress(
@@ -1478,6 +1766,8 @@ function BudgetsAndGoalsSection({
       return;
     }
 
+    const targetGoal = goals.find((goal) => goal.id === goalId) ?? null;
+
     setIsSavingContrib(true);
     try {
       const result = await addGoalContribution({
@@ -1492,6 +1782,20 @@ function BudgetsAndGoalsSection({
         setContribError(result.error ?? 'Could not record savings.');
         setIsSavingContrib(false);
         return;
+      }
+
+      if (targetGoal) {
+        const newlyUnlocked = getNewlyUnlockedMilestone(
+          targetGoal.target_amount,
+          targetGoal.saved_amount,
+          targetGoal.saved_amount + parsedAmount,
+        );
+        if (newlyUnlocked) {
+          onBadgeUnlocked({
+            goalName: targetGoal.name,
+            badge: newlyUnlocked,
+          });
+        }
       }
 
       setContributingGoalId(null);
@@ -1586,6 +1890,12 @@ function BudgetsAndGoalsSection({
       return;
     }
 
+    const existingContrib =
+      contributions.find((item) => item.id === contributionId) ?? null;
+    const targetGoal = existingContrib
+      ? (goals.find((goal) => goal.id === existingContrib.goal_id) ?? null)
+      : null;
+
     setIsSavingContribEdit(true);
     try {
       const result = await updateGoalContribution(
@@ -1603,6 +1913,24 @@ function BudgetsAndGoalsSection({
         return;
       }
 
+      if (targetGoal && existingContrib) {
+        const nextSaved = Math.max(
+          0,
+          targetGoal.saved_amount + (parsedAmount - existingContrib.amount),
+        );
+        const newlyUnlocked = getNewlyUnlockedMilestone(
+          targetGoal.target_amount,
+          targetGoal.saved_amount,
+          nextSaved,
+        );
+        if (newlyUnlocked) {
+          onBadgeUnlocked({
+            goalName: targetGoal.name,
+            badge: newlyUnlocked,
+          });
+        }
+      }
+
       setEditingContribId(null);
       setIsSavingContribEdit(false);
       router.refresh();
@@ -1612,43 +1940,116 @@ function BudgetsAndGoalsSection({
     }
   }
 
-  async function handleDeleteContrib(contributionId: string) {
+  function requestDeleteContrib(
+    item: GoalContributionRecord,
+    goalName: string,
+  ) {
     setGoalActionError(null);
-    setDeletingContribId(contributionId);
+    setReturnModalError(null);
+    setReturnTarget({
+      kind: 'contribution',
+      contributionId: item.id,
+      goalName,
+      amount: item.amount,
+      defaultWalletId: item.wallet_id ?? wallets[0]?.id ?? '',
+    });
+  }
+
+  function requestDeleteGoal(goal: SavingsGoalRecord) {
+    setGoalActionError(null);
+    if (goal.saved_amount > 0) {
+      const goalContribs = contributionsByGoal.get(goal.id) ?? [];
+      const latestWalletContrib = goalContribs.find(
+        (item) => item.wallet_id !== null,
+      );
+      setReturnModalError(null);
+      setReturnTarget({
+        kind: 'goal',
+        goalId: goal.id,
+        goalName: goal.name,
+        amount: goal.saved_amount,
+        defaultWalletId:
+          latestWalletContrib?.wallet_id ?? wallets[0]?.id ?? '',
+      });
+      return;
+    }
+    setDeleteEmptyGoalError(null);
+    setDeleteEmptyGoal(goal);
+  }
+
+  async function handleConfirmDeleteEmptyGoal() {
+    if (!deleteEmptyGoal) {
+      return;
+    }
+    setDeleteEmptyGoalError(null);
+    setIsDeletingEmptyGoal(true);
     try {
-      const result = await deleteGoalContribution(contributionId);
+      const result = await deleteSavingsGoal(deleteEmptyGoal.id);
       if (!result.ok) {
-        setGoalActionError(result.error ?? 'Could not delete contribution.');
-        setDeletingContribId(null);
+        setDeleteEmptyGoalError(result.error ?? 'Could not delete goal.');
+        setIsDeletingEmptyGoal(false);
         return;
       }
-
-      if (editingContribId === contributionId) {
-        setEditingContribId(null);
-      }
-      setDeletingContribId(null);
+      const deletedName = deleteEmptyGoal.name;
+      setDeleteEmptyGoal(null);
+      setIsDeletingEmptyGoal(false);
+      onSavingsReturned(`Savings goal "${deletedName}" deleted`);
       router.refresh();
     } catch {
-      setGoalActionError('Unable to delete contribution. Please try again.');
-      setDeletingContribId(null);
+      setDeleteEmptyGoalError('Unable to delete goal. Please try again.');
+      setIsDeletingEmptyGoal(false);
     }
   }
 
-  async function handleDeleteGoal(goalId: string) {
-    setGoalActionError(null);
-    setDeletingGoalId(goalId);
+  async function handleConfirmSavingsReturn(returnWalletId: string) {
+    if (!returnTarget) {
+      return;
+    }
+    setReturnModalError(null);
+    setIsSubmittingReturn(true);
+
     try {
-      const result = await deleteSavingsGoal(goalId);
+      const result =
+        returnTarget.kind === 'contribution'
+          ? await deleteGoalContribution(
+              returnTarget.contributionId,
+              returnWalletId,
+            )
+          : await deleteSavingsGoal(returnTarget.goalId, returnWalletId);
+
       if (!result.ok) {
-        setGoalActionError(result.error ?? 'Could not delete goal.');
-        setDeletingGoalId(null);
+        setReturnModalError(
+          result.error ?? 'Could not complete request. Please try again.',
+        );
+        setIsSubmittingReturn(false);
         return;
       }
-      setDeletingGoalId(null);
+
+      if (
+        returnTarget.kind === 'contribution' &&
+        editingContribId === returnTarget.contributionId
+      ) {
+        setEditingContribId(null);
+      }
+
+      const targetWallet = wallets.find(
+        (wallet) => wallet.id === returnWalletId,
+      );
+      const walletLabel = targetWallet?.name ?? 'selected wallet';
+      const returnedText = `${formatCurrency(
+        returnTarget.amount,
+        profile.currency,
+      )} returned to ${walletLabel}`;
+
+      setReturnTarget(null);
+      setIsSubmittingReturn(false);
+      onSavingsReturned(returnedText);
       router.refresh();
     } catch {
-      setGoalActionError('Unable to delete goal. Please try again.');
-      setDeletingGoalId(null);
+      setReturnModalError(
+        'Unable to return money right now. Please try again.',
+      );
+      setIsSubmittingReturn(false);
     }
   }
 
@@ -2208,7 +2609,6 @@ function BudgetsAndGoalsSection({
                 const isCompleted = goal.saved_amount >= goal.target_amount;
                 const isEditingGoal = editingGoalId === goal.id;
                 const isContributing = contributingGoalId === goal.id;
-                const isDeleting = deletingGoalId === goal.id;
 
                 return (
                   <section
@@ -2270,15 +2670,13 @@ function BudgetsAndGoalsSection({
                         )}
                         <button
                           type="button"
-                          disabled={deletingGoalId !== null}
-                          onClick={() => handleDeleteGoal(goal.id)}
+                          disabled={isSubmittingReturn || isDeletingEmptyGoal}
+                          onClick={() => requestDeleteGoal(goal)}
                           aria-label={`Delete ${goal.name}`}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                         >
                           <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">
-                            {isDeleting ? 'Deleting...' : 'Delete'}
-                          </span>
+                          <span className="hidden sm:inline">Delete</span>
                         </button>
                       </div>
                     </div>
@@ -2394,6 +2792,11 @@ function BudgetsAndGoalsSection({
                         style={{ width: `${barWidth}%` }}
                       />
                     </div>
+
+                    <GoalMilestoneBadges
+                      goal={goal}
+                      currency={profile.currency}
+                    />
 
                     {isContributing && (
                       <form
@@ -2556,8 +2959,6 @@ function BudgetsAndGoalsSection({
                           {goalContributions.map((item) => {
                             const isEditingContrib =
                               editingContribId === item.id;
-                            const isDeletingContrib =
-                              deletingContribId === item.id;
 
                             return (
                               <li key={item.id} className="py-2 text-xs">
@@ -2584,7 +2985,7 @@ function BudgetsAndGoalsSection({
                                       <>
                                         <button
                                           type="button"
-                                          disabled={deletingContribId !== null}
+                                          disabled={isSubmittingReturn}
                                           onClick={() =>
                                             startEditingContrib(item)
                                           }
@@ -2598,20 +2999,16 @@ function BudgetsAndGoalsSection({
                                         </button>
                                         <button
                                           type="button"
-                                          disabled={deletingContribId !== null}
+                                          disabled={isSubmittingReturn}
                                           onClick={() =>
-                                            void handleDeleteContrib(item.id)
+                                            requestDeleteContrib(item, goal.name)
                                           }
                                           aria-label="Delete contribution"
                                           className="rounded border border-slate-200 bg-white p-1 text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                                         >
                                           <Trash2
                                             aria-hidden="true"
-                                            className={`h-3 w-3 ${
-                                              isDeletingContrib
-                                                ? 'opacity-40'
-                                                : ''
-                                            }`}
+                                            className="h-3 w-3"
                                           />
                                         </button>
                                       </>
@@ -2730,6 +3127,41 @@ function BudgetsAndGoalsSection({
           )}
         </div>
       )}
+      {returnTarget && (
+        <SavingsReturnModal
+          target={returnTarget}
+          wallets={wallets}
+          currency={profile.currency}
+          isSubmitting={isSubmittingReturn}
+          error={returnModalError}
+          onCancel={() => {
+            if (!isSubmittingReturn) {
+              setReturnTarget(null);
+              setReturnModalError(null);
+            }
+          }}
+          onConfirm={handleConfirmSavingsReturn}
+        />
+      )}
+
+      <ConfirmDeleteModal
+        isOpen={deleteEmptyGoal !== null}
+        title="Delete Savings Goal?"
+        message={
+          deleteEmptyGoal
+            ? `Are you sure you want to delete the savings goal "${deleteEmptyGoal.name}"?`
+            : ''
+        }
+        isDeleting={isDeletingEmptyGoal}
+        error={deleteEmptyGoalError}
+        onCancel={() => {
+          if (!isDeletingEmptyGoal) {
+            setDeleteEmptyGoal(null);
+            setDeleteEmptyGoalError(null);
+          }
+        }}
+        onConfirm={handleConfirmDeleteEmptyGoal}
+      />
     </div>
   );
 }
@@ -2742,13 +3174,48 @@ export function DashboardClient({
   wallets,
   goals,
   contributions,
+  ious,
   monthStart,
   todayDate,
   userEmail,
 }: DashboardClientProps) {
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
   const [budgetsSubTab, setBudgetsSubTab] = useState<BudgetsSubTab>('limits');
+  const [transactionsSubTab, setTransactionsSubTab] =
+    useState<TransactionsSubTab>('transactions');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [quickAddInitialValues, setQuickAddInitialValues] =
+    useState<QuickAddParsedTransaction | null>(null);
+  const [milestoneCelebration, setMilestoneCelebration] =
+    useState<MilestoneCelebrationData | null>(null);
+  const [savingsReturnMessage, setSavingsReturnMessage] = useState<
+    string | null
+  >(null);
+
+  const dismissCelebration = useCallback(() => {
+    setMilestoneCelebration(null);
+  }, []);
+
+  const dismissSavingsReturn = useCallback(() => {
+    setSavingsReturnMessage(null);
+  }, []);
+
+  const handleBadgeUnlocked = useCallback(
+    ({ goalName, badge }: { goalName: string; badge: MilestoneStep }) => {
+      setSavingsReturnMessage(null);
+      setMilestoneCelebration({
+        goalName,
+        badge,
+        currency: profile.currency,
+      });
+    },
+    [profile.currency],
+  );
+
+  const handleSavingsReturned = useCallback((message: string) => {
+    setMilestoneCelebration(null);
+    setSavingsReturnMessage(message);
+  }, []);
 
   const totalWalletBalance = wallets.reduce(
     (sum, wallet) => sum + wallet.balance,
@@ -2769,6 +3236,16 @@ export function DashboardClient({
     setActiveSection('budgets');
   }
 
+  function openFreshAddModal() {
+    setQuickAddInitialValues(null);
+    setIsAddModalOpen(true);
+  }
+
+  function openPrefilledAddModal(parsed: QuickAddParsedTransaction) {
+    setQuickAddInitialValues(parsed);
+    setIsAddModalOpen(true);
+  }
+
   return (
     <>
       <AppShell
@@ -2779,7 +3256,7 @@ export function DashboardClient({
         userEmail={userEmail}
         activeSection={activeSection}
         onSectionChange={setActiveSection}
-        onQuickAdd={() => setIsAddModalOpen(true)}
+        onQuickAdd={openFreshAddModal}
       >
         <div className="min-w-0 max-w-full">
           {activeSection === 'overview' && (
@@ -2787,12 +3264,16 @@ export function DashboardClient({
               profile={profile}
               categories={categories}
               budgets={budgets}
+              budgetProgress={budgetProgress}
               transactions={transactions}
               wallets={wallets}
               goals={goals}
+              todayDate={todayDate}
               onNavigate={setActiveSection}
               onOpenGoals={openGoalsTab}
-              onQuickAdd={() => setIsAddModalOpen(true)}
+              onQuickAdd={openFreshAddModal}
+              onEditQuickAdd={openPrefilledAddModal}
+              onDeletedNotice={handleSavingsReturned}
             />
           )}
           {activeSection === 'transactions' && (
@@ -2800,7 +3281,14 @@ export function DashboardClient({
               profile={profile}
               categories={categories}
               transactions={transactions}
-              onQuickAdd={() => setIsAddModalOpen(true)}
+              wallets={wallets}
+              ious={ious}
+              todayDate={todayDate}
+              activeSubTab={transactionsSubTab}
+              onSubTabChange={setTransactionsSubTab}
+              onQuickAdd={openFreshAddModal}
+              onEditQuickAdd={openPrefilledAddModal}
+              onDeletedNotice={handleSavingsReturned}
             />
           )}
           {activeSection === 'budgets' && (
@@ -2816,6 +3304,8 @@ export function DashboardClient({
               todayDate={todayDate}
               activeSubTab={budgetsSubTab}
               onSubTabChange={setBudgetsSubTab}
+              onBadgeUnlocked={handleBadgeUnlocked}
+              onSavingsReturned={handleSavingsReturned}
             />
           )}
           {activeSection === 'insights' && (
@@ -2827,7 +3317,7 @@ export function DashboardClient({
               goals={goals}
               todayDate={todayDate}
               onOpenGoals={openGoalsTab}
-              onQuickAdd={() => setIsAddModalOpen(true)}
+              onQuickAdd={openFreshAddModal}
             />
           )}
         </div>
@@ -2835,13 +3325,27 @@ export function DashboardClient({
 
       {isAddModalOpen && (
         <AddTransactionModal
-          onClose={() => setIsAddModalOpen(false)}
+          onClose={() => {
+            setIsAddModalOpen(false);
+            setQuickAddInitialValues(null);
+          }}
           categories={categories}
           wallets={wallets}
           currency={profile.currency}
           defaultDate={todayDate}
+          initialValues={quickAddInitialValues}
         />
       )}
+
+      <MilestoneCelebrationToast
+        celebration={milestoneCelebration}
+        onDismiss={dismissCelebration}
+      />
+
+      <SavingsReturnToast
+        message={savingsReturnMessage}
+        onDismiss={dismissSavingsReturn}
+      />
     </>
   );
 }

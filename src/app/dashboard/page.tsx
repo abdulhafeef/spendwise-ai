@@ -12,8 +12,12 @@ import {
   PAYMENT_METHODS,
   WALLET_TYPES,
   type BudgetWithCategory,
+  type CategoryKind,
   type CategoryRecord,
   type GoalContributionRecord,
+  type IouDirection,
+  type IouRecord,
+  type IouStatus,
   type PaymentMethod,
   type SavingsGoalRecord,
   type TransactionRecord,
@@ -28,8 +32,23 @@ function parsePersona(value: unknown): UserPersona {
   return value === 'employee' ? 'employee' : 'student';
 }
 
-function parseTransactionType(value: unknown): TransactionType {
+function parseCategoryKind(value: unknown): CategoryKind {
   return value === 'income' ? 'income' : 'expense';
+}
+
+function parseTransactionType(value: unknown): TransactionType {
+  if (value === 'income' || value === 'transfer') {
+    return value;
+  }
+  return 'expense';
+}
+
+function parseIouDirection(value: unknown): IouDirection {
+  return value === 'i_owe' ? 'i_owe' : 'owed_to_me';
+}
+
+function parseIouStatus(value: unknown): IouStatus {
+  return value === 'settled' ? 'settled' : 'pending';
 }
 
 function parsePaymentMethod(value: unknown): PaymentMethod {
@@ -92,6 +111,7 @@ async function DashboardLoader() {
     { data: walletRows, error: walletsError },
     { data: goalRows, error: goalsError },
     { data: contributionRows, error: contributionsError },
+    { data: iouRows, error: iousError },
   ] = await Promise.all([
     supabase
       .from('categories')
@@ -107,7 +127,7 @@ async function DashboardLoader() {
     supabase
       .from('transactions')
       .select(
-        'id, category_id, wallet_id, kind, amount, payment_method, note, occurred_on, created_at',
+        'id, category_id, wallet_id, to_wallet_id, kind, amount, payment_method, note, occurred_on, created_at',
       )
       .eq('user_id', user.id)
       .gte('occurred_on', monthStart)
@@ -132,6 +152,13 @@ async function DashboardLoader() {
       .eq('user_id', user.id)
       .order('occurred_on', { ascending: false })
       .order('created_at', { ascending: false }),
+    supabase
+      .from('ious')
+      .select(
+        'id, friend_name, amount, direction, note, status, settled_wallet_id, settled_at, created_at',
+      )
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false }),
   ]);
 
   const queryError =
@@ -140,7 +167,8 @@ async function DashboardLoader() {
     transactionsError ??
     walletsError ??
     goalsError ??
-    contributionsError;
+    contributionsError ??
+    iousError;
 
   if (queryError) {
     const isMigrationMissing =
@@ -162,6 +190,10 @@ async function DashboardLoader() {
               Make sure you have executed{' '}
               <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-900">
                 supabase/migrations/002_wallets_and_goals.sql
+              </code>{' '}
+              and{' '}
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-900">
+                supabase/migrations/milestone6_complete.sql
               </code>{' '}
               in your Supabase SQL Editor.
             </p>
@@ -196,7 +228,7 @@ async function DashboardLoader() {
 
   // Ensure "Other" exists for both Income and Expense categories
   let resolvedCategoryRows = categoryRows ?? [];
-  const missingOtherKinds: TransactionType[] = [];
+  const missingOtherKinds: CategoryKind[] = [];
   if (
     !resolvedCategoryRows.some(
       (row) => row.kind === 'income' && row.name === 'Other',
@@ -246,7 +278,7 @@ async function DashboardLoader() {
   const categories: CategoryRecord[] = resolvedCategoryRows.map((row) => ({
     id: row.id,
     name: row.name,
-    kind: parseTransactionType(row.kind),
+    kind: parseCategoryKind(row.kind),
     color: row.color || '#475569',
   }));
 
@@ -280,16 +312,28 @@ async function DashboardLoader() {
 
   const transactions: TransactionRecord[] = (transactionRows ?? []).map(
     (row) => {
-      const category = categoriesById.get(row.category_id);
+      const kind = parseTransactionType(row.kind);
+      const category = row.category_id
+        ? categoriesById.get(row.category_id)
+        : null;
       const wallet = row.wallet_id ? walletsById.get(row.wallet_id) : null;
+      const toWallet = row.to_wallet_id
+        ? walletsById.get(row.to_wallet_id)
+        : null;
       return {
         id: row.id,
-        category_id: row.category_id,
-        category_name: category?.name ?? 'Uncategorized',
-        category_color: category?.color ?? '#475569',
+        category_id: row.category_id ?? null,
+        category_name:
+          kind === 'transfer'
+            ? 'Wallet Transfer'
+            : (category?.name ?? 'Uncategorized'),
+        category_color:
+          kind === 'transfer' ? '#0284c7' : (category?.color ?? '#475569'),
         wallet_id: row.wallet_id ?? null,
         wallet_name: wallet?.name ?? null,
-        kind: parseTransactionType(row.kind),
+        to_wallet_id: row.to_wallet_id ?? null,
+        to_wallet_name: toWallet?.name ?? null,
+        kind,
         amount: Number(row.amount ?? 0),
         payment_method: parsePaymentMethod(row.payment_method),
         note: row.note ?? null,
@@ -323,6 +367,24 @@ async function DashboardLoader() {
     },
   );
 
+  const ious: IouRecord[] = (iouRows ?? []).map((row) => {
+    const settledWallet = row.settled_wallet_id
+      ? walletsById.get(row.settled_wallet_id)
+      : null;
+    return {
+      id: row.id,
+      friend_name: row.friend_name,
+      amount: Number(row.amount ?? 0),
+      direction: parseIouDirection(row.direction),
+      note: row.note ?? null,
+      status: parseIouStatus(row.status),
+      settled_wallet_id: row.settled_wallet_id ?? null,
+      settled_wallet_name: settledWallet?.name ?? null,
+      settled_at: row.settled_at ?? null,
+      created_at: row.created_at,
+    };
+  });
+
   return (
     <DashboardClient
       profile={profile}
@@ -332,6 +394,7 @@ async function DashboardLoader() {
       wallets={wallets}
       goals={goals}
       contributions={contributions}
+      ious={ious}
       monthStart={monthStart}
       todayDate={todayDate}
       userEmail={user.email ?? ''}

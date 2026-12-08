@@ -22,6 +22,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { ChillMonthlyWinsCard } from '@/components/MilestoneHighlights';
 import { formatCurrency } from '@/lib/format';
 import {
   buildFallbackInsights,
@@ -194,6 +195,73 @@ function getToneStyles(tone: InsightCard['tone']) {
   }
 }
 
+interface CoachFetchOutcome {
+  cards: InsightCard[];
+  source: 'gemini' | 'fallback';
+  reason: string | null;
+}
+
+async function fetchAndCacheCoachInsights(
+  snapshot: InsightsSnapshot,
+  cacheKey: string,
+): Promise<CoachFetchOutcome> {
+  try {
+    const response = await fetch('/api/insights', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ snapshot }),
+    });
+
+    if (!response.ok) {
+      return {
+        cards: buildFallbackInsights(snapshot),
+        source: 'fallback',
+        reason: `Insights API returned HTTP ${response.status}.`,
+      };
+    }
+
+    const data = (await response.json()) as {
+      cards?: InsightCard[];
+      source?: 'gemini' | 'fallback';
+      reason?: string;
+    };
+
+    if (Array.isArray(data.cards) && data.cards.length > 0) {
+      const nextSource = data.source === 'gemini' ? 'gemini' : 'fallback';
+      if (nextSource === 'gemini') {
+        try {
+          window.sessionStorage.setItem(
+            cacheKey,
+            JSON.stringify({ cards: data.cards, cachedAt: Date.now() }),
+          );
+        } catch {
+          // Ignore storage quota errors.
+        }
+      }
+      return {
+        cards: data.cards,
+        source: nextSource,
+        reason:
+          nextSource === 'fallback'
+            ? (data.reason ?? 'Using local smart insights.')
+            : null,
+      };
+    }
+
+    return {
+      cards: buildFallbackInsights(snapshot),
+      source: 'fallback',
+      reason: 'Insights API returned no cards.',
+    };
+  } catch {
+    return {
+      cards: buildFallbackInsights(snapshot),
+      source: 'fallback',
+      reason: 'Could not reach /api/insights.',
+    };
+  }
+}
+
 export function InsightsPanel({
   profile,
   wallets,
@@ -231,6 +299,11 @@ export function InsightsPanel({
     >();
 
     for (const tx of transactions) {
+      // Strictly exclude wallet-to-wallet transfers from spend, income, charts, and AI snapshot.
+      if (tx.kind === 'transfer') {
+        continue;
+      }
+
       const methodEntry = methodTotals.get(tx.payment_method) ?? {
         count: 0,
         total: 0,
@@ -249,16 +322,17 @@ export function InsightsPanel({
       if (tx.kind === 'income') {
         monthlyIncome += tx.amount;
         dayEntry.income += tx.amount;
-      } else {
+      } else if (tx.kind === 'expense') {
         monthlyExpenses += tx.amount;
         dayEntry.expense += tx.amount;
-        const catEntry = categoryTotals.get(tx.category_id) ?? {
+        const catKey = tx.category_id ?? tx.category_name;
+        const catEntry = categoryTotals.get(catKey) ?? {
           name: tx.category_name,
           color: tx.category_color,
           spent: 0,
         };
         catEntry.spent += tx.amount;
-        categoryTotals.set(tx.category_id, catEntry);
+        categoryTotals.set(catKey, catEntry);
       }
 
       dailyTotals.set(tx.occurred_on, dayEntry);
@@ -374,13 +448,52 @@ export function InsightsPanel({
     ],
   );
 
-  // SpendWise AI Coach state
+  // SpendWise AI Coach state & session cache fingerprint
+  const latestTransaction = transactions[0];
+  const coachCacheKey = useMemo(() => {
+    const goalSavedCents = Math.round(
+      goals.reduce((sum, g) => sum + g.saved_amount, 0) * 100,
+    );
+    const goalTargetCents = Math.round(
+      goals.reduce((sum, g) => sum + g.target_amount, 0) * 100,
+    );
+    const budgetTotalCents = Math.round(
+      budgetProgress.reduce((sum, b) => sum + b.limit_amount, 0) * 100,
+    );
+    const fingerprint = [
+      profile.id,
+      todayDate,
+      Math.round(totalAvailableBalance * 100),
+      transactions.length,
+      Math.round(analytics.monthlyIncome * 100),
+      Math.round(analytics.monthlyExpenses * 100),
+      goals.length,
+      goalSavedCents,
+      goalTargetCents,
+      budgetTotalCents,
+      latestTransaction?.id ?? 'none',
+      latestTransaction?.occurred_on ?? 'none',
+    ].join(':');
+    return `spendwise:insights:v1:${fingerprint}`;
+  }, [
+    profile.id,
+    todayDate,
+    totalAvailableBalance,
+    transactions.length,
+    analytics.monthlyIncome,
+    analytics.monthlyExpenses,
+    goals,
+    budgetProgress,
+    latestTransaction?.id,
+    latestTransaction?.occurred_on,
+  ]);
+
   const [coachCards, setCoachCards] = useState<InsightCard[]>(() =>
     buildFallbackInsights(snapshot),
   );
-  const [coachSource, setCoachSource] = useState<'gemini' | 'fallback'>(
-    'fallback',
-  );
+  const [coachSource, setCoachSource] = useState<
+    'syncing' | 'gemini' | 'fallback'
+  >('syncing');
   const [coachReason, setCoachReason] = useState<string | null>(null);
   const [isRefreshingCoach, setIsRefreshingCoach] = useState(false);
 
@@ -397,43 +510,36 @@ export function InsightsPanel({
     let cancelled = false;
 
     async function loadCoachCards() {
+      // Yield a microtask so cache restoration happens asynchronously cleanly.
+      await Promise.resolve();
+      if (cancelled) {
+        return;
+      }
+
       try {
-        const response = await fetch('/api/insights', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ snapshot }),
-        });
-
-        if (cancelled) {
-          return;
-        }
-
-        if (!response.ok) {
-          setCoachSource('fallback');
-          setCoachReason(`Insights API returned HTTP ${response.status}.`);
-          return;
-        }
-
-        const data = (await response.json()) as {
-          cards?: InsightCard[];
-          source?: 'gemini' | 'fallback';
-          reason?: string;
-        };
-        if (!cancelled && Array.isArray(data.cards) && data.cards.length > 0) {
-          setCoachCards(data.cards);
-          const nextSource = data.source === 'gemini' ? 'gemini' : 'fallback';
-          setCoachSource(nextSource);
-          setCoachReason(
-            nextSource === 'fallback'
-              ? data.reason ?? 'Using local smart insights.'
-              : null,
-          );
+        const cachedRaw = window.sessionStorage.getItem(coachCacheKey);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as {
+            cards?: InsightCard[];
+          };
+          if (Array.isArray(cached.cards) && cached.cards.length > 0) {
+            setCoachCards(cached.cards);
+            setCoachSource('gemini');
+            setCoachReason(null);
+            return;
+          }
         }
       } catch {
-        if (!cancelled) {
-          setCoachSource('fallback');
-          setCoachReason('Could not reach /api/insights.');
-        }
+        // Ignore sessionStorage access or JSON parse issues.
+      }
+
+      setCoachSource('syncing');
+      setCoachReason(null);
+      const outcome = await fetchAndCacheCoachInsights(snapshot, coachCacheKey);
+      if (!cancelled) {
+        setCoachCards(outcome.cards);
+        setCoachSource(outcome.source);
+        setCoachReason(outcome.reason);
       }
     }
 
@@ -441,45 +547,17 @@ export function InsightsPanel({
     return () => {
       cancelled = true;
     };
-  }, [snapshot]);
+  }, [snapshot, coachCacheKey]);
 
   async function handleRefreshInsights() {
     setIsRefreshingCoach(true);
-    try {
-      const response = await fetch('/api/insights', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ snapshot }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as {
-          cards?: InsightCard[];
-          source?: 'gemini' | 'fallback';
-          reason?: string;
-        };
-        if (Array.isArray(data.cards) && data.cards.length > 0) {
-          setCoachCards(data.cards);
-          const nextSource = data.source === 'gemini' ? 'gemini' : 'fallback';
-          setCoachSource(nextSource);
-          setCoachReason(
-            nextSource === 'fallback'
-              ? data.reason ?? 'Using local smart insights.'
-              : null,
-          );
-        }
-      } else {
-        setCoachCards(buildFallbackInsights(snapshot));
-        setCoachSource('fallback');
-        setCoachReason(`Insights API returned HTTP ${response.status}.`);
-      }
-    } catch {
-      setCoachCards(buildFallbackInsights(snapshot));
-      setCoachSource('fallback');
-      setCoachReason('Could not reach /api/insights.');
-    } finally {
-      setIsRefreshingCoach(false);
-    }
+    setCoachSource('syncing');
+    setCoachReason(null);
+    const outcome = await fetchAndCacheCoachInsights(snapshot, coachCacheKey);
+    setCoachCards(outcome.cards);
+    setCoachSource(outcome.source);
+    setCoachReason(outcome.reason);
+    setIsRefreshingCoach(false);
   }
 
   async function submitQuestion(rawQuestion: string) {
@@ -684,12 +762,16 @@ export function InsightsPanel({
                   className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                     coachSource === 'gemini'
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-                      : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                      : coachSource === 'syncing'
+                        ? 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200'
+                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
                   }`}
                 >
                   {coachSource === 'gemini'
                     ? 'Live Gemini AI'
-                    : 'Offline Smart Engine'}
+                    : coachSource === 'syncing'
+                      ? 'Syncing Live AI...'
+                      : 'Offline Smart Engine'}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
@@ -1116,6 +1198,13 @@ export function InsightsPanel({
           </div>
         )}
       </section>
+
+      {/* Chill Monthly Wins (No-Spend Days & Under-Budget Categories) */}
+      <ChillMonthlyWinsCard
+        transactions={transactions}
+        budgetProgress={budgetProgress}
+        todayDate={todayDate}
+      />
 
       {/* Interactive Goal Finish-Line Predictor */}
       <section className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">

@@ -6,7 +6,9 @@ import { createClient } from '@/lib/supabase/server';
 import {
   PAYMENT_METHODS,
   WALLET_TYPES,
+  type CategoryKind,
   type CategoryRecord,
+  type IouDirection,
   type PaymentMethod,
   type TransactionType,
   type WalletType,
@@ -24,11 +26,24 @@ export interface CreateCategoryResult extends ActionResult {
 export interface AddTransactionInput {
   kind: TransactionType;
   amount: number;
-  categoryId: string;
+  categoryId?: string | null;
   walletId: string;
+  toWalletId?: string | null;
   paymentMethod: PaymentMethod;
   occurredOn: string;
   note?: string;
+}
+
+export interface CreateIouInput {
+  friendName: string;
+  amount: number;
+  direction: IouDirection;
+  note?: string;
+}
+
+export interface SettleIouInput {
+  iouId: string;
+  walletId: string;
 }
 
 export interface UpdateBudgetLimitInput {
@@ -54,7 +69,7 @@ export interface UpdateWalletBalanceInput {
 
 export interface CreateCategoryInput {
   name: string;
-  kind: TransactionType;
+  kind: CategoryKind;
   color?: string;
 }
 
@@ -121,10 +136,18 @@ export async function addTransaction(
   }
 
   const { supabase, user } = auth;
-  const { kind, amount, categoryId, walletId, paymentMethod, occurredOn, note } =
-    input;
+  const {
+    kind,
+    amount,
+    categoryId,
+    walletId,
+    toWalletId,
+    paymentMethod,
+    occurredOn,
+    note,
+  } = input;
 
-  if (kind !== 'income' && kind !== 'expense') {
+  if (kind !== 'income' && kind !== 'expense' && kind !== 'transfer') {
     return { ok: false, error: 'Invalid transaction type.' };
   }
 
@@ -132,23 +155,160 @@ export async function addTransaction(
     return { ok: false, error: 'Amount must be greater than ₹0.' };
   }
 
-  const trimmedCategoryId = categoryId.trim();
-  if (!trimmedCategoryId) {
-    return { ok: false, error: 'Please select a category.' };
-  }
-
   const trimmedWalletId = walletId.trim();
   if (!trimmedWalletId) {
-    return { ok: false, error: 'Please select a wallet.' };
-  }
-
-  if (!PAYMENT_METHODS.includes(paymentMethod)) {
-    return { ok: false, error: 'Please select a valid payment method.' };
+    return {
+      ok: false,
+      error:
+        kind === 'transfer'
+          ? 'Please select a From Wallet.'
+          : 'Please select a wallet.',
+    };
   }
 
   const trimmedDate = occurredOn.trim();
   if (!isValidIsoDate(trimmedDate)) {
     return { ok: false, error: 'Please enter a valid transaction date.' };
+  }
+
+  const trimmedNote = note?.trim() ?? '';
+  const roundedAmount = roundAmount(amount);
+  const resolvedPaymentMethod: PaymentMethod = PAYMENT_METHODS.includes(
+    paymentMethod,
+  )
+    ? paymentMethod
+    : kind === 'transfer'
+      ? 'bank_transfer'
+      : 'upi';
+
+  if (kind === 'transfer') {
+    const trimmedToWalletId = (toWalletId ?? '').trim();
+    if (!trimmedToWalletId) {
+      return { ok: false, error: 'Please select a To Wallet.' };
+    }
+    if (trimmedWalletId === trimmedToWalletId) {
+      return {
+        ok: false,
+        error: 'From Wallet and To Wallet must be different.',
+      };
+    }
+
+    const [
+      { data: fromWallet, error: fromWalletError },
+      { data: toWallet, error: toWalletError },
+    ] = await Promise.all([
+      supabase
+        .from('wallets')
+        .select('id, balance')
+        .eq('id', trimmedWalletId)
+        .eq('user_id', user.id)
+        .maybeSingle(),
+      supabase
+        .from('wallets')
+        .select('id, balance')
+        .eq('id', trimmedToWalletId)
+        .eq('user_id', user.id)
+        .maybeSingle(),
+    ]);
+
+    if (fromWalletError || toWalletError) {
+      return {
+        ok: false,
+        error: `Unable to verify wallets: ${(fromWalletError ?? toWalletError)?.message}`,
+      };
+    }
+
+    if (!fromWallet || !toWallet) {
+      return {
+        ok: false,
+        error: 'One or both selected wallets could not be found.',
+      };
+    }
+
+    const { data: insertedTx, error: insertError } = await supabase
+      .from('transactions')
+      .insert({
+        user_id: user.id,
+        category_id: null,
+        wallet_id: fromWallet.id,
+        to_wallet_id: toWallet.id,
+        kind: 'transfer',
+        amount: roundedAmount,
+        payment_method: resolvedPaymentMethod,
+        note: trimmedNote.length > 0 ? trimmedNote : null,
+        occurred_on: trimmedDate,
+      })
+      .select('id')
+      .single();
+
+    if (insertError || !insertedTx) {
+      return {
+        ok: false,
+        error: `Could not add transfer: ${insertError?.message ?? 'Unknown error'}`,
+      };
+    }
+
+    const oldFromBalance = Number(fromWallet.balance ?? 0);
+    const oldToBalance = Number(toWallet.balance ?? 0);
+    const nextFromBalance = roundAmount(oldFromBalance - roundedAmount);
+    const nextToBalance = roundAmount(oldToBalance + roundedAmount);
+
+    const { error: fromUpdateError } = await supabase
+      .from('wallets')
+      .update({ balance: nextFromBalance })
+      .eq('id', fromWallet.id)
+      .eq('user_id', user.id);
+
+    if (fromUpdateError) {
+      await supabase
+        .from('transactions')
+        .delete()
+        .eq('id', insertedTx.id)
+        .eq('user_id', user.id);
+
+      return {
+        ok: false,
+        error: `Could not update From Wallet balance: ${fromUpdateError.message}`,
+      };
+    }
+
+    const { error: toUpdateError } = await supabase
+      .from('wallets')
+      .update({ balance: nextToBalance })
+      .eq('id', toWallet.id)
+      .eq('user_id', user.id);
+
+    if (toUpdateError) {
+      await Promise.all([
+        supabase
+          .from('wallets')
+          .update({ balance: oldFromBalance })
+          .eq('id', fromWallet.id)
+          .eq('user_id', user.id),
+        supabase
+          .from('transactions')
+          .delete()
+          .eq('id', insertedTx.id)
+          .eq('user_id', user.id),
+      ]);
+
+      return {
+        ok: false,
+        error: `Could not update To Wallet balance: ${toUpdateError.message}`,
+      };
+    }
+
+    revalidatePath('/dashboard');
+    return { ok: true };
+  }
+
+  const trimmedCategoryId = (categoryId ?? '').trim();
+  if (!trimmedCategoryId) {
+    return { ok: false, error: 'Please select a category.' };
+  }
+
+  if (!PAYMENT_METHODS.includes(paymentMethod)) {
+    return { ok: false, error: 'Please select a valid payment method.' };
   }
 
   const [
@@ -194,18 +354,16 @@ export async function addTransaction(
     return { ok: false, error: 'Selected wallet could not be found.' };
   }
 
-  const trimmedNote = note?.trim() ?? '';
-  const roundedAmount = roundAmount(amount);
-
   const { data: insertedTx, error: insertError } = await supabase
     .from('transactions')
     .insert({
       user_id: user.id,
       category_id: category.id,
       wallet_id: wallet.id,
+      to_wallet_id: null,
       kind,
       amount: roundedAmount,
-      payment_method: paymentMethod,
+      payment_method: resolvedPaymentMethod,
       note: trimmedNote.length > 0 ? trimmedNote : null,
       occurred_on: trimmedDate,
     })
@@ -261,7 +419,7 @@ export async function deleteTransaction(
   const { supabase, user } = auth;
   const { data: existingTx, error: fetchError } = await supabase
     .from('transactions')
-    .select('id, kind, amount, wallet_id')
+    .select('id, kind, amount, wallet_id, to_wallet_id')
     .eq('id', trimmedId)
     .eq('user_id', user.id)
     .maybeSingle();
@@ -290,6 +448,76 @@ export async function deleteTransaction(
     };
   }
 
+  const txAmount = Number(existingTx.amount ?? 0);
+
+  if (existingTx.kind === 'transfer') {
+    const [fromRes, toRes] = await Promise.all([
+      existingTx.wallet_id
+        ? supabase
+            .from('wallets')
+            .select('id, balance')
+            .eq('id', existingTx.wallet_id)
+            .eq('user_id', user.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      existingTx.to_wallet_id
+        ? supabase
+            .from('wallets')
+            .select('id, balance')
+            .eq('id', existingTx.to_wallet_id)
+            .eq('user_id', user.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+
+    const fromWallet = fromRes.data;
+    const toWallet = toRes.data;
+    const oldFromBalance = fromWallet ? Number(fromWallet.balance ?? 0) : 0;
+
+    if (fromWallet) {
+      const { error: fromError } = await supabase
+        .from('wallets')
+        .update({ balance: roundAmount(oldFromBalance + txAmount) })
+        .eq('id', fromWallet.id)
+        .eq('user_id', user.id);
+
+      if (fromError) {
+        return {
+          ok: false,
+          error: `Transfer deleted, but From Wallet refund failed: ${fromError.message}`,
+        };
+      }
+    }
+
+    if (toWallet) {
+      const nextToBalance = roundAmount(
+        Number(toWallet.balance ?? 0) - txAmount,
+      );
+      const { error: toError } = await supabase
+        .from('wallets')
+        .update({ balance: nextToBalance })
+        .eq('id', toWallet.id)
+        .eq('user_id', user.id);
+
+      if (toError) {
+        if (fromWallet) {
+          await supabase
+            .from('wallets')
+            .update({ balance: oldFromBalance })
+            .eq('id', fromWallet.id)
+            .eq('user_id', user.id);
+        }
+        return {
+          ok: false,
+          error: `Transfer deleted, but To Wallet reversal failed: ${toError.message}`,
+        };
+      }
+    }
+
+    revalidatePath('/dashboard');
+    return { ok: true };
+  }
+
   if (existingTx.wallet_id) {
     const { data: wallet } = await supabase
       .from('wallets')
@@ -299,7 +527,6 @@ export async function deleteTransaction(
       .maybeSingle();
 
     if (wallet) {
-      const txAmount = Number(existingTx.amount ?? 0);
       const reverseDelta =
         existingTx.kind === 'income' ? -txAmount : txAmount;
       const nextBalance = roundAmount(
@@ -918,7 +1145,10 @@ export async function addGoalContribution(
   return { ok: true };
 }
 
-export async function deleteSavingsGoal(goalId: string): Promise<ActionResult> {
+export async function deleteSavingsGoal(
+  goalId: string,
+  returnWalletId?: string,
+): Promise<ActionResult> {
   const auth = await getAuthenticatedUser();
   if (!auth) {
     return { ok: false, error: 'You must be signed in to delete goals.' };
@@ -930,6 +1160,90 @@ export async function deleteSavingsGoal(goalId: string): Promise<ActionResult> {
   }
 
   const { supabase, user } = auth;
+  const { data: goal, error: goalFetchError } = await supabase
+    .from('savings_goals')
+    .select('id, saved_amount')
+    .eq('id', trimmedId)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (goalFetchError) {
+    return {
+      ok: false,
+      error: `Unable to locate goal: ${goalFetchError.message}`,
+    };
+  }
+  if (!goal) {
+    return { ok: false, error: 'Savings goal not found.' };
+  }
+
+  const savedAmount = roundAmount(Number(goal.saved_amount ?? 0));
+  const trimmedWalletId = returnWalletId?.trim() ?? '';
+
+  if (savedAmount > 0) {
+    if (!trimmedWalletId) {
+      return {
+        ok: false,
+        error: 'Please select a wallet to return your saved money to.',
+      };
+    }
+
+    const { data: wallet, error: walletFetchError } = await supabase
+      .from('wallets')
+      .select('id, balance')
+      .eq('id', trimmedWalletId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (walletFetchError) {
+      return {
+        ok: false,
+        error: `Unable to verify selected wallet: ${walletFetchError.message}`,
+      };
+    }
+    if (!wallet) {
+      return { ok: false, error: 'Selected return wallet could not be found.' };
+    }
+
+    const oldBalance = Number(wallet.balance ?? 0);
+    const nextBalance = roundAmount(oldBalance + savedAmount);
+
+    const { error: walletUpdateError } = await supabase
+      .from('wallets')
+      .update({ balance: nextBalance })
+      .eq('id', wallet.id)
+      .eq('user_id', user.id);
+
+    if (walletUpdateError) {
+      return {
+        ok: false,
+        error: `Could not return money to wallet: ${walletUpdateError.message}`,
+      };
+    }
+
+    const { error: deleteError } = await supabase
+      .from('savings_goals')
+      .delete()
+      .eq('id', trimmedId)
+      .eq('user_id', user.id);
+
+    if (deleteError) {
+      await supabase
+        .from('wallets')
+        .update({ balance: oldBalance })
+        .eq('id', wallet.id)
+        .eq('user_id', user.id);
+
+      return {
+        ok: false,
+        error: `Could not delete goal: ${deleteError.message}`,
+      };
+    }
+
+    revalidatePath('/dashboard');
+    return { ok: true };
+  }
+
   const { error: deleteError } = await supabase
     .from('savings_goals')
     .delete()
@@ -1169,6 +1483,7 @@ export async function updateGoalContribution(
 
 export async function deleteGoalContribution(
   contributionId: string,
+  returnWalletId?: string,
 ): Promise<ActionResult> {
   const auth = await getAuthenticatedUser();
   if (!auth) {
@@ -1215,23 +1530,60 @@ export async function deleteGoalContribution(
     };
   }
 
-  const contribAmount = Number(existingContrib.amount ?? 0);
+  const explicitReturnWalletId = returnWalletId?.trim() ?? '';
+  const targetWalletId =
+    explicitReturnWalletId || existingContrib.wallet_id || '';
 
-  const { error: deleteError } = await supabase
-    .from('goal_contributions')
-    .delete()
-    .eq('id', existingContrib.id)
-    .eq('user_id', user.id);
+  let targetWallet: { id: string; balance: number } | null = null;
+  if (targetWalletId) {
+    const { data: walletRow, error: walletFetchError } = await supabase
+      .from('wallets')
+      .select('id, balance')
+      .eq('id', targetWalletId)
+      .eq('user_id', user.id)
+      .maybeSingle();
 
-  if (deleteError) {
-    return {
-      ok: false,
-      error: `Could not delete contribution: ${deleteError.message}`,
-    };
+    if (walletFetchError) {
+      return {
+        ok: false,
+        error: `Unable to verify return wallet: ${walletFetchError.message}`,
+      };
+    }
+
+    if (!walletRow && explicitReturnWalletId) {
+      return {
+        ok: false,
+        error: 'Selected return wallet could not be found.',
+      };
+    }
+
+    if (walletRow) {
+      targetWallet = {
+        id: walletRow.id,
+        balance: Number(walletRow.balance ?? 0),
+      };
+    }
   }
 
+  const contribAmount = Number(existingContrib.amount ?? 0);
   const oldGoalSaved = Number(goal.saved_amount ?? 0);
   const nextGoalSaved = Math.max(0, roundAmount(oldGoalSaved - contribAmount));
+
+  if (targetWallet) {
+    const nextWalletBalance = roundAmount(targetWallet.balance + contribAmount);
+    const { error: walletUpdateError } = await supabase
+      .from('wallets')
+      .update({ balance: nextWalletBalance })
+      .eq('id', targetWallet.id)
+      .eq('user_id', user.id);
+
+    if (walletUpdateError) {
+      return {
+        ok: false,
+        error: `Could not return money to wallet: ${walletUpdateError.message}`,
+      };
+    }
+  }
 
   const { error: goalUpdateError } = await supabase
     .from('savings_goals')
@@ -1240,43 +1592,235 @@ export async function deleteGoalContribution(
     .eq('user_id', user.id);
 
   if (goalUpdateError) {
+    if (targetWallet) {
+      await supabase
+        .from('wallets')
+        .update({ balance: targetWallet.balance })
+        .eq('id', targetWallet.id)
+        .eq('user_id', user.id);
+    }
+
     return {
       ok: false,
-      error: `Contribution deleted, but goal total adjustment failed: ${goalUpdateError.message}`,
+      error: `Could not update goal total: ${goalUpdateError.message}`,
     };
   }
 
-  if (existingContrib.wallet_id) {
-    const { data: wallet } = await supabase
+  const { error: deleteError } = await supabase
+    .from('goal_contributions')
+    .delete()
+    .eq('id', existingContrib.id)
+    .eq('user_id', user.id);
+
+  if (deleteError) {
+    const rollbacks: Array<PromiseLike<unknown>> = [
+      supabase
+        .from('savings_goals')
+        .update({ saved_amount: oldGoalSaved })
+        .eq('id', goal.id)
+        .eq('user_id', user.id),
+    ];
+    if (targetWallet) {
+      rollbacks.push(
+        supabase
+          .from('wallets')
+          .update({ balance: targetWallet.balance })
+          .eq('id', targetWallet.id)
+          .eq('user_id', user.id),
+      );
+    }
+    await Promise.all(rollbacks);
+
+    return {
+      ok: false,
+      error: `Could not delete contribution: ${deleteError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function createIou(input: CreateIouInput): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to add Friend IOUs.' };
+  }
+
+  const trimmedName = input.friendName.trim();
+  if (!trimmedName || trimmedName.length > 60) {
+    return {
+      ok: false,
+      error: 'Please enter a friend name (1–60 characters).',
+    };
+  }
+
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    return { ok: false, error: 'Amount must be greater than ₹0.' };
+  }
+
+  if (input.direction !== 'owed_to_me' && input.direction !== 'i_owe') {
+    return { ok: false, error: 'Please select who owes whom.' };
+  }
+
+  const trimmedNote = input.note?.trim() ?? '';
+  const { supabase, user } = auth;
+
+  const { error: insertError } = await supabase.from('ious').insert({
+    user_id: user.id,
+    friend_name: trimmedName,
+    amount: roundAmount(input.amount),
+    direction: input.direction,
+    note: trimmedNote.length > 0 ? trimmedNote : null,
+    status: 'pending',
+  });
+
+  if (insertError) {
+    return {
+      ok: false,
+      error: `Could not add Friend IOU: ${insertError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function settleIou(input: SettleIouInput): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to settle Friend IOUs.' };
+  }
+
+  const trimmedIouId = input.iouId.trim();
+  const trimmedWalletId = input.walletId.trim();
+  if (!trimmedIouId || !trimmedWalletId) {
+    return { ok: false, error: 'Please select an IOU and a wallet.' };
+  }
+
+  const { supabase, user } = auth;
+  const [
+    { data: iou, error: iouError },
+    { data: wallet, error: walletError },
+  ] = await Promise.all([
+    supabase
+      .from('ious')
+      .select('id, amount, direction, status')
+      .eq('id', trimmedIouId)
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    supabase
       .from('wallets')
       .select('id, balance')
-      .eq('id', existingContrib.wallet_id)
+      .eq('id', trimmedWalletId)
       .eq('user_id', user.id)
-      .maybeSingle();
+      .maybeSingle(),
+  ]);
 
-    if (wallet) {
-      const nextWalletBalance = roundAmount(
-        Number(wallet.balance ?? 0) + contribAmount,
-      );
-      const { error: walletUpdateError } = await supabase
-        .from('wallets')
-        .update({ balance: nextWalletBalance })
-        .eq('id', wallet.id)
-        .eq('user_id', user.id);
+  if (iouError) {
+    return { ok: false, error: `Unable to locate IOU: ${iouError.message}` };
+  }
+  if (!iou) {
+    return { ok: false, error: 'Friend IOU not found.' };
+  }
+  if (iou.status !== 'pending') {
+    return { ok: false, error: 'This IOU has already been settled.' };
+  }
 
-      if (walletUpdateError) {
-        await supabase
-          .from('savings_goals')
-          .update({ saved_amount: oldGoalSaved })
-          .eq('id', goal.id)
-          .eq('user_id', user.id);
+  if (walletError) {
+    return {
+      ok: false,
+      error: `Unable to verify selected wallet: ${walletError.message}`,
+    };
+  }
+  if (!wallet) {
+    return { ok: false, error: 'Selected wallet could not be found.' };
+  }
 
-        return {
-          ok: false,
-          error: `Could not refund wallet balance: ${walletUpdateError.message}`,
-        };
-      }
-    }
+  const roundedAmount = roundAmount(Number(iou.amount ?? 0));
+  if (!Number.isFinite(roundedAmount) || roundedAmount <= 0) {
+    return { ok: false, error: 'IOU amount is invalid.' };
+  }
+
+  const settledAt = new Date().toISOString();
+  const { data: updatedIou, error: iouUpdateError } = await supabase
+    .from('ious')
+    .update({
+      status: 'settled',
+      settled_wallet_id: wallet.id,
+      settled_at: settledAt,
+    })
+    .eq('id', iou.id)
+    .eq('user_id', user.id)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle();
+
+  if (iouUpdateError) {
+    return {
+      ok: false,
+      error: `Could not settle IOU: ${iouUpdateError.message}`,
+    };
+  }
+
+  if (!updatedIou) {
+    return { ok: false, error: 'This IOU has already been settled.' };
+  }
+
+  const oldBalance = Number(wallet.balance ?? 0);
+  const delta = iou.direction === 'owed_to_me' ? roundedAmount : -roundedAmount;
+  const nextBalance = roundAmount(oldBalance + delta);
+
+  const { error: walletUpdateError } = await supabase
+    .from('wallets')
+    .update({ balance: nextBalance })
+    .eq('id', wallet.id)
+    .eq('user_id', user.id);
+
+  if (walletUpdateError) {
+    await supabase
+      .from('ious')
+      .update({
+        status: 'pending',
+        settled_wallet_id: null,
+        settled_at: null,
+      })
+      .eq('id', iou.id)
+      .eq('user_id', user.id);
+
+    return {
+      ok: false,
+      error: `Could not update wallet balance: ${walletUpdateError.message}`,
+    };
+  }
+
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function deleteIou(iouId: string): Promise<ActionResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { ok: false, error: 'You must be signed in to delete Friend IOUs.' };
+  }
+
+  const trimmedId = iouId.trim();
+  if (!trimmedId) {
+    return { ok: false, error: 'Invalid IOU identifier.' };
+  }
+
+  const { supabase, user } = auth;
+  const { error: deleteError } = await supabase
+    .from('ious')
+    .delete()
+    .eq('id', trimmedId)
+    .eq('user_id', user.id);
+
+  if (deleteError) {
+    return {
+      ok: false,
+      error: `Could not delete Friend IOU: ${deleteError.message}`,
+    };
   }
 
   revalidatePath('/dashboard');

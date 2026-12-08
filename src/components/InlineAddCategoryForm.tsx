@@ -4,10 +4,10 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, X } from 'lucide-react';
 import { createCategory } from '@/app/dashboard/actions';
-import type { CategoryRecord, TransactionType } from '@/types/finance';
+import type { CategoryKind, CategoryRecord } from '@/types/finance';
 
 interface InlineAddCategoryFormProps {
-  defaultKind?: TransactionType;
+  defaultKind?: CategoryKind;
   allowKindToggle?: boolean;
   onCancel: () => void;
   onCreated?: (category: CategoryRecord) => void;
@@ -21,7 +21,7 @@ export function InlineAddCategoryForm({
 }: InlineAddCategoryFormProps) {
   const router = useRouter();
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<TransactionType>(defaultKind);
+  const [kind, setKind] = useState<CategoryKind>(defaultKind);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 

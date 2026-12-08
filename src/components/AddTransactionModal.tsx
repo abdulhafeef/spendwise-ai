@@ -11,6 +11,7 @@ import {
   PAYMENT_METHOD_LABELS,
   type CategoryRecord,
   type PaymentMethod,
+  type QuickAddParsedTransaction,
   type TransactionType,
   type WalletRecord,
 } from '@/types/finance';
@@ -21,6 +22,7 @@ interface AddTransactionModalProps {
   wallets: WalletRecord[];
   currency: string;
   defaultDate: string;
+  initialValues?: QuickAddParsedTransaction | null;
 }
 
 function getDefaultPaymentMethodForWallet(
@@ -41,24 +43,51 @@ export function AddTransactionModal({
   wallets,
   currency,
   defaultDate,
+  initialValues,
 }: AddTransactionModalProps) {
   const router = useRouter();
-  const [kind, setKind] = useState<TransactionType>('expense');
+  const [kind, setKind] = useState<TransactionType>(
+    () => initialValues?.type ?? 'expense',
+  );
   const [localCategories, setLocalCategories] =
     useState<CategoryRecord[]>(categories);
-  const filteredCategories = localCategories.filter((c) => c.kind === kind);
+  const categoryKind = kind === 'income' ? 'income' : 'expense';
+  const filteredCategories = localCategories.filter(
+    (c) => c.kind === categoryKind,
+  );
 
-  const [categoryId, setCategoryId] = useState<string>(
-    () => categories.find((c) => c.kind === 'expense')?.id ?? '',
+  const [categoryId, setCategoryId] = useState<string>(() => {
+    if (initialValues?.categoryId) {
+      return initialValues.categoryId;
+    }
+    const targetKind = initialValues?.type === 'income' ? 'income' : 'expense';
+    return categories.find((c) => c.kind === targetKind)?.id ?? '';
+  });
+  const [walletId, setWalletId] = useState<string>(
+    () => initialValues?.walletId ?? wallets[0]?.id ?? '',
   );
-  const [walletId, setWalletId] = useState<string>(() => wallets[0]?.id ?? '');
-  const [amount, setAmount] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() =>
-    getDefaultPaymentMethodForWallet(wallets[0]),
+  const [toWalletId, setToWalletId] = useState<string>(() => {
+    if (initialValues?.toWalletId) {
+      return initialValues.toWalletId;
+    }
+    const fromId = initialValues?.walletId ?? wallets[0]?.id ?? '';
+    return wallets.find((w) => w.id !== fromId)?.id ?? wallets[0]?.id ?? '';
+  });
+  const [amount, setAmount] = useState(() =>
+    initialValues?.amount && initialValues.amount > 0
+      ? String(initialValues.amount)
+      : '',
   );
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() => {
+    if (initialValues?.paymentMethod) {
+      return initialValues.paymentMethod;
+    }
+    const initialWallet = wallets.find((w) => w.id === initialValues?.walletId);
+    return getDefaultPaymentMethodForWallet(initialWallet ?? wallets[0]);
+  });
   const [occurredOn, setOccurredOn] = useState(defaultDate);
   const [otherLabel, setOtherLabel] = useState('');
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(() => initialValues?.note ?? '');
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,7 +96,10 @@ export function AddTransactionModal({
     (category) => category.id === categoryId,
   );
   const isOtherCategory =
+    kind !== 'transfer' &&
     selectedCategory?.name.trim().toLowerCase() === 'other';
+  const isSameTransferWallet =
+    kind === 'transfer' && Boolean(walletId) && walletId === toWalletId;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -84,6 +116,18 @@ export function AddTransactionModal({
     setKind(nextKind);
     setShowAddCategory(false);
     setError(null);
+
+    if (nextKind === 'transfer') {
+      setPaymentMethod('bank_transfer');
+      if (!toWalletId || toWalletId === walletId) {
+        const altWallet = wallets.find((w) => w.id !== walletId);
+        if (altWallet) {
+          setToWalletId(altWallet.id);
+        }
+      }
+      return;
+    }
+
     const matching = localCategories.filter((c) => c.kind === nextKind);
     if (!matching.some((c) => c.id === categoryId)) {
       const nextId = matching[0]?.id ?? '';
@@ -93,10 +137,16 @@ export function AddTransactionModal({
         setOtherLabel('');
       }
     }
+    const selectedWallet = wallets.find((w) => w.id === walletId);
+    setPaymentMethod(getDefaultPaymentMethodForWallet(selectedWallet));
   }
 
   function handleWalletChange(nextWalletId: string) {
     setWalletId(nextWalletId);
+    setError(null);
+    if (kind === 'transfer') {
+      return;
+    }
     const selectedWallet = wallets.find((wallet) => wallet.id === nextWalletId);
     if (selectedWallet?.type === 'cash') {
       setPaymentMethod('cash');
@@ -142,13 +192,30 @@ export function AddTransactionModal({
       return;
     }
 
-    if (!categoryId) {
-      setError('Please select a category.');
+    if (!walletId) {
+      setError(
+        kind === 'transfer'
+          ? 'Please select a From Wallet.'
+          : 'Please select a wallet.',
+      );
       return;
     }
 
-    if (!walletId) {
-      setError('Please select a wallet.');
+    if (kind === 'transfer') {
+      if (wallets.length < 2) {
+        setError('You need at least 2 wallets to record a transfer.');
+        return;
+      }
+      if (!toWalletId) {
+        setError('Please select a To Wallet.');
+        return;
+      }
+      if (walletId === toWalletId) {
+        setError('From Wallet and To Wallet cannot be the same.');
+        return;
+      }
+    } else if (!categoryId) {
+      setError('Please select a category.');
       return;
     }
 
@@ -169,9 +236,10 @@ export function AddTransactionModal({
       const result = await addTransaction({
         kind,
         amount: parsedAmount,
-        categoryId,
+        categoryId: kind === 'transfer' ? null : categoryId,
         walletId,
-        paymentMethod,
+        toWalletId: kind === 'transfer' ? toWalletId : null,
+        paymentMethod: kind === 'transfer' ? 'bank_transfer' : paymentMethod,
         occurredOn,
         note: combinedNote,
       });
@@ -203,7 +271,7 @@ export function AddTransactionModal({
       }}
     >
       <div
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6"
+        className="max-h-[90dvh] w-full max-w-full overflow-y-auto overflow-x-hidden rounded-t-2xl border border-slate-200 bg-white p-5 pb-6 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200 pb-4">
@@ -211,7 +279,7 @@ export function AddTransactionModal({
             id="add-transaction-title"
             className="text-base font-semibold text-slate-950 sm:text-lg"
           >
-            Add Transaction
+            {kind === 'transfer' ? 'Wallet Transfer' : 'Add Transaction'}
           </h2>
           <button
             type="button"
@@ -228,14 +296,14 @@ export function AddTransactionModal({
           <div
             role="group"
             aria-label="Transaction type"
-            className="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100 p-1"
+            className="grid grid-cols-3 rounded-lg border border-slate-200 bg-slate-100 p-1"
           >
             <button
               type="button"
               aria-pressed={kind === 'expense'}
               disabled={isSubmitting}
               onClick={() => handleKindChange('expense')}
-              className={`rounded-md py-2 text-sm font-semibold transition-colors ${
+              className={`min-h-[44px] rounded-md py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 kind === 'expense'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-700 hover:text-slate-950'
@@ -248,13 +316,26 @@ export function AddTransactionModal({
               aria-pressed={kind === 'income'}
               disabled={isSubmitting}
               onClick={() => handleKindChange('income')}
-              className={`rounded-md py-2 text-sm font-semibold transition-colors ${
+              className={`min-h-[44px] rounded-md py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 kind === 'income'
                   ? 'bg-emerald-700 text-white'
                   : 'text-slate-700 hover:text-slate-950'
               }`}
             >
               Income
+            </button>
+            <button
+              type="button"
+              aria-pressed={kind === 'transfer'}
+              disabled={isSubmitting}
+              onClick={() => handleKindChange('transfer')}
+              className={`min-h-[44px] rounded-md py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                kind === 'transfer'
+                  ? 'bg-sky-700 text-white'
+                  : 'text-slate-700 hover:text-slate-950'
+              }`}
+            >
+              Transfer
             </button>
           </div>
 
@@ -294,7 +375,7 @@ export function AddTransactionModal({
               htmlFor="tx-wallet"
               className="block text-sm font-medium text-slate-900"
             >
-              Wallet
+              {kind === 'transfer' ? 'From Wallet' : 'Wallet'}
             </label>
             <select
               id="tx-wallet"
@@ -317,128 +398,199 @@ export function AddTransactionModal({
             </select>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="tx-category"
-                className="block text-sm font-medium text-slate-900"
-              >
-                Category
-              </label>
-              {!showAddCategory && (
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => setShowAddCategory(true)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
-                >
-                  <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Add Category</span>
-                </button>
-              )}
-            </div>
-            <select
-              id="tx-category"
-              name="category_id"
-              required
-              disabled={isSubmitting || filteredCategories.length === 0}
-              value={categoryId}
-              onChange={(event) => handleCategoryChange(event.target.value)}
-              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
-            >
-              {filteredCategories.length === 0 ? (
-                <option value="">No categories available</option>
-              ) : (
-                filteredCategories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))
-              )}
-            </select>
-
-            {isOtherCategory && (
-              <div className="mt-3">
+          {kind === 'transfer' ? (
+            <>
+              <div>
                 <label
-                  htmlFor="tx-other-specify"
+                  htmlFor="tx-to-wallet"
                   className="block text-sm font-medium text-slate-900"
                 >
-                  Specify Other{' '}
-                  <span className="font-normal text-slate-500">
-                    (e.g., Scooter Petrol, Juice, Friend)
-                  </span>
+                  To Wallet
+                </label>
+                <select
+                  id="tx-to-wallet"
+                  name="to_wallet_id"
+                  required
+                  disabled={isSubmitting || wallets.length < 2}
+                  value={toWalletId}
+                  onChange={(event) => {
+                    setToWalletId(event.target.value);
+                    setError(null);
+                  }}
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                >
+                  {wallets.length < 2 ? (
+                    <option value="">Add another wallet first</option>
+                  ) : (
+                    wallets.map((wallet) => (
+                      <option
+                        key={wallet.id}
+                        value={wallet.id}
+                        disabled={wallet.id === walletId}
+                      >
+                        {wallet.name} ({formatCurrency(wallet.balance, currency)})
+                        {wallet.id === walletId ? ' (From Wallet)' : ''}
+                      </option>
+                    ))
+                  )}
+                </select>
+                {wallets.length < 2 && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    Add at least 2 wallets under Overview to log wallet transfers.
+                  </p>
+                )}
+                {wallets.length >= 2 && isSameTransferWallet && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-red-700">
+                    From Wallet and To Wallet cannot be the same.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tx-transfer-date"
+                  className="block text-sm font-medium text-slate-900"
+                >
+                  Date
                 </label>
                 <input
-                  id="tx-other-specify"
-                  name="other_label"
-                  type="text"
-                  maxLength={80}
+                  id="tx-transfer-date"
+                  name="occurred_on"
+                  type="date"
+                  required
                   disabled={isSubmitting}
-                  value={otherLabel}
-                  onChange={(event) => setOtherLabel(event.target.value)}
-                  placeholder="e.g., Scooter Petrol, Juice, Friend"
-                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  value={occurredOn}
+                  onChange={(event) => setOccurredOn(event.target.value)}
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
                 />
               </div>
-            )}
+            </>
+          ) : (
+            <>
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="tx-category"
+                    className="block text-sm font-medium text-slate-900"
+                  >
+                    Category
+                  </label>
+                  {!showAddCategory && (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => setShowAddCategory(true)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-950"
+                    >
+                      <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                      <span>Add Category</span>
+                    </button>
+                  )}
+                </div>
+                <select
+                  id="tx-category"
+                  name="category_id"
+                  required
+                  disabled={isSubmitting || filteredCategories.length === 0}
+                  value={categoryId}
+                  onChange={(event) => handleCategoryChange(event.target.value)}
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                >
+                  {filteredCategories.length === 0 ? (
+                    <option value="">No categories available</option>
+                  ) : (
+                    filteredCategories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))
+                  )}
+                </select>
 
-            {showAddCategory && (
-              <div className="mt-2">
-                <InlineAddCategoryForm
-                  defaultKind={kind}
-                  onCancel={() => setShowAddCategory(false)}
-                  onCreated={handleCategoryCreated}
-                />
+                {isOtherCategory && (
+                  <div className="mt-3">
+                    <label
+                      htmlFor="tx-other-specify"
+                      className="block text-sm font-medium text-slate-900"
+                    >
+                      Specify Other{' '}
+                      <span className="font-normal text-slate-500">
+                        (e.g., Scooter Petrol, Juice, Friend)
+                      </span>
+                    </label>
+                    <input
+                      id="tx-other-specify"
+                      name="other_label"
+                      type="text"
+                      maxLength={80}
+                      disabled={isSubmitting}
+                      value={otherLabel}
+                      onChange={(event) => setOtherLabel(event.target.value)}
+                      placeholder="e.g., Scooter Petrol, Juice, Friend"
+                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                    />
+                  </div>
+                )}
+
+                {showAddCategory && (
+                  <div className="mt-2">
+                    <InlineAddCategoryForm
+                      defaultKind={categoryKind}
+                      onCancel={() => setShowAddCategory(false)}
+                      onCreated={handleCategoryCreated}
+                    />
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="tx-payment-method"
-                className="block text-sm font-medium text-slate-900"
-              >
-                Payment Method
-              </label>
-              <select
-                id="tx-payment-method"
-                name="payment_method"
-                required
-                disabled={isSubmitting}
-                value={paymentMethod}
-                onChange={(event) =>
-                  setPaymentMethod(event.target.value as PaymentMethod)
-                }
-                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
-              >
-                {PAYMENT_METHODS.map((method) => (
-                  <option key={method} value={method}>
-                    {PAYMENT_METHOD_LABELS[method]}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="tx-payment-method"
+                    className="block text-sm font-medium text-slate-900"
+                  >
+                    Payment Method
+                  </label>
+                  <select
+                    id="tx-payment-method"
+                    name="payment_method"
+                    required
+                    disabled={isSubmitting}
+                    value={paymentMethod}
+                    onChange={(event) =>
+                      setPaymentMethod(event.target.value as PaymentMethod)
+                    }
+                    className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  >
+                    {PAYMENT_METHODS.map((method) => (
+                      <option key={method} value={method}>
+                        {PAYMENT_METHOD_LABELS[method]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div>
-              <label
-                htmlFor="tx-date"
-                className="block text-sm font-medium text-slate-900"
-              >
-                Date
-              </label>
-              <input
-                id="tx-date"
-                name="occurred_on"
-                type="date"
-                required
-                disabled={isSubmitting}
-                value={occurredOn}
-                onChange={(event) => setOccurredOn(event.target.value)}
-                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
-              />
-            </div>
-          </div>
+                <div>
+                  <label
+                    htmlFor="tx-date"
+                    className="block text-sm font-medium text-slate-900"
+                  >
+                    Date
+                  </label>
+                  <input
+                    id="tx-date"
+                    name="occurred_on"
+                    type="date"
+                    required
+                    disabled={isSubmitting}
+                    value={occurredOn}
+                    onChange={(event) => setOccurredOn(event.target.value)}
+                    className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                  />
+                </div>
+              </div>
+            </>
+          )}
 
           <div>
             <label
@@ -455,7 +607,11 @@ export function AddTransactionModal({
               disabled={isSubmitting}
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="e.g. Mess dinner, Metro card, Freelance payout"
+              placeholder={
+                kind === 'transfer'
+                  ? 'e.g. ATM Withdrawal, Bank transfer'
+                  : 'e.g. Mess dinner, Metro card, Freelance payout'
+              }
               className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
             />
           </div>
@@ -469,12 +625,12 @@ export function AddTransactionModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
             <button
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 sm:w-auto"
             >
               Cancel
             </button>
@@ -482,12 +638,18 @@ export function AddTransactionModal({
               type="submit"
               disabled={
                 isSubmitting ||
-                filteredCategories.length === 0 ||
-                wallets.length === 0
+                wallets.length === 0 ||
+                (kind === 'transfer'
+                  ? wallets.length < 2 || isSameTransferWallet
+                  : filteredCategories.length === 0)
               }
-              className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+              className="min-h-[44px] w-full rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400 sm:w-auto"
             >
-              {isSubmitting ? 'Saving...' : 'Save Transaction'}
+              {isSubmitting
+                ? 'Saving...'
+                : kind === 'transfer'
+                  ? 'Save Transfer'
+                  : 'Save Transaction'}
             </button>
           </div>
         </form>
