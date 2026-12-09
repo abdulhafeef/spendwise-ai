@@ -10,14 +10,14 @@ A personal finance tracking web application built in INR (`₹`) to manage multi
 
 <br />
 
-![Next.js](https://img.shields.io/badge/Next.js_16-111114?style=for-the-badge&logo=nextdotjs&logoColor=white)
-![React](https://img.shields.io/badge/React_19-111114?style=for-the-badge&logo=react&logoColor=10B981)
-![TypeScript](https://img.shields.io/badge/TypeScript-111114?style=for-the-badge&logo=typescript&logoColor=10B981)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_4-111114?style=for-the-badge&logo=tailwindcss&logoColor=10B981)
-![Supabase](https://img.shields.io/badge/Supabase-111114?style=for-the-badge&logo=supabase&logoColor=10B981)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-111114?style=for-the-badge&logo=postgresql&logoColor=white)
-![Google Gemini](https://img.shields.io/badge/Google_Gemini_API-111114?style=for-the-badge&logo=googlegemini&logoColor=10B981)
-![Vercel](https://img.shields.io/badge/Vercel-111114?style=for-the-badge&logo=vercel&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-111114?style=for-the-badge&logo=nextdotjs&logoColor=white&labelColor=18181B)
+![React](https://img.shields.io/badge/React-19-111114?style=for-the-badge&logo=react&logoColor=10B981&labelColor=18181B)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-111114?style=for-the-badge&logo=typescript&logoColor=10B981&labelColor=18181B)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-111114?style=for-the-badge&logo=tailwindcss&logoColor=10B981&labelColor=18181B)
+![Supabase](https://img.shields.io/badge/Supabase-DB_%26_Auth-111114?style=for-the-badge&logo=supabase&logoColor=10B981&labelColor=18181B)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-RLS-111114?style=for-the-badge&logo=postgresql&logoColor=white&labelColor=18181B)
+![Google Gemini](https://img.shields.io/badge/Google_Gemini-API-111114?style=for-the-badge&logo=googlegemini&logoColor=10B981&labelColor=18181B)
+![Vercel](https://img.shields.io/badge/Vercel-Deployment-111114?style=for-the-badge&logo=vercel&logoColor=white&labelColor=18181B)
 
 </div>
 
